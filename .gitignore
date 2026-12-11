@@ -1,0 +1,12 @@
+# Python virtual environment
+venv/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# secrets keys
+.env
+
+# file not used we used Postgres
+db.sqlite3
