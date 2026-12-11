@@ -10,3 +10,10 @@ __pycache__/
 
 # file not used we used Postgres
 db.sqlite3
+
+
+# Node dependencies
+node_modules/
+
+# Vite production build
+dist/
