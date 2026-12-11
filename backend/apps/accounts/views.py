@@ -1,6 +1,5 @@
 from django.shortcuts import render
 from django.contrib.auth import authenticate
-from django.contrib.auth import get_user_model
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -11,9 +10,35 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RegisterSerializer
 
+from apps.accounts.bloom_filter import UsernameBloomFilter
+
 # Create your views here.
 
-User = get_user_model()
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def check_username(request):
+    username = request.query_params.get("username", "").strip()
+
+    if not username:
+        return Response(
+            {"error": "Username is required."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    bloom = UsernameBloomFilter()
+
+    if bloom.might_exist(username):
+        return Response({
+            "available": False,
+            "message": "Username may already be taken."
+        })
+
+    return Response({
+        "available": True,
+        "message": "Username is available."
+    })
+
 
 
 @api_view(["POST"])
@@ -23,6 +48,10 @@ def register_user(request):
 
     if serializer.is_valid():
         user = serializer.save()
+
+        #add the username to the Bloom Filter after successful registration
+        bloom = UsernameBloomFilter()
+        bloom.add(user.username)
 
         return Response(
             {
