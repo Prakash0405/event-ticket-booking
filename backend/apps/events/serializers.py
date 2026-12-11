@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from .models import Event, TicketType
 
+from django.db import transaction
+
 
 class TicketTypeSerializer(serializers.ModelSerializer):
 
@@ -80,3 +82,30 @@ class EventSerializer(serializers.ModelSerializer):
             TicketType.objects.create(event=event,**ticket_data)
 
         return event
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+
+        ticket_types_data = validated_data.pop(
+            "ticket_types",
+            None
+        )
+
+        # Update event fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+
+        # Replace ticket types only when provided
+        if ticket_types_data is not None:
+
+            instance.ticket_types.all().delete()
+
+            for ticket_data in ticket_types_data:
+                TicketType.objects.create(
+                    event=instance,
+                    **ticket_data
+                )
+
+        return instance
