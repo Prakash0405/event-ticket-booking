@@ -48,6 +48,7 @@ INSTALLED_APPS = [
 
     "apps.accounts",
     "apps.events",
+    "apps.bookings",
 
     "rest_framework",
     "rest_framework_simplejwt",
