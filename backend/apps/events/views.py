@@ -10,26 +10,11 @@ from rest_framework.response import Response
 
 from .models import Event
 from .serializers import EventSerializer
-from django.db.models import Q
+from django.db.models import Q, Min, Max
 
 
 
 # Create your views here.
-
-
-@api_view(["GET"])
-@permission_classes([AllowAny])
-def event_list(request):
-    events = Event.objects.filter(date__gte=timezone.now())
-
-    search = request.query_params.get("search")
-
-    if search:
-        events = events.filter(name__icontains=search)
-
-    serializer = EventSerializer(events, many=True)
-
-    return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])
