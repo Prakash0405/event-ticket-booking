@@ -46,10 +46,14 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
+    "apps.accounts",
+    "apps.events",
+
     "rest_framework",
     "rest_framework_simplejwt",
     "corsheaders",
-    "apps.accounts",
+
+
 ]
 
 MIDDLEWARE = [
