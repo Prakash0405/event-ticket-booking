@@ -17,3 +17,6 @@ node_modules/
 
 # Vite production build
 dist/
+
+# Django static files
+backend/media/
