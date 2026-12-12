@@ -3,6 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
 import DefaultImage from "../../components/common/DefaultImage";
 
+const initialTickets = [
+  { name: "REGULAR", price: "", total_quantity: "" },
+  { name: "PREMIUM", price: "", total_quantity: "" },
+  { name: "VIP", price: "", total_quantity: "" },
+];
+
 const categories = [
   { value: "MUSIC", label: "Music" },
   { value: "SPORTS", label: "Sports" },
@@ -11,9 +17,58 @@ const categories = [
   { value: "OTHER", label: "Other" },
 ];
 
+const steps = ["Event Details", "Artists", "Gallery", "Tickets", "Review"];
+
+const inputClass =
+  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+
+function toDateInput(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset();
+
+  return new Date(date.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function getImageUrl(image) {
+  if (!image) return null;
+  if (typeof image === "string") return image;
+  return image.url || null;
+}
+
+function getErrorMessage(data) {
+  if (!data) return "Something went wrong. Please try again.";
+  if (typeof data === "string") return data;
+  if (data.detail) return data.detail;
+  if (data.error) return data.error;
+
+  return Object.entries(data)
+    .map(([field, messages]) => {
+      const message = Array.isArray(messages)
+        ? messages.join(" ")
+        : typeof messages === "object"
+          ? JSON.stringify(messages)
+          : messages;
+
+      return `${field}: ${message}`;
+    })
+    .join(" | ");
+}
+
 function EditEvent() {
   const { id } = useParams();
   const navigate = useNavigate();
+
+  const [currentStep, setCurrentStep] = useState(0);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const [eventStatus, setEventStatus] = useState("DRAFT");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -23,91 +78,103 @@ function EditEvent() {
     date: "",
   });
 
-  const [ticketTypes, setTicketTypes] = useState([]);
-
-  const [currentPoster, setCurrentPoster] = useState(null);
-  const [currentBanner, setCurrentBanner] = useState(null);
-
   const [poster, setPoster] = useState(null);
   const [banner, setBanner] = useState(null);
-
   const [posterPreview, setPosterPreview] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
 
-  const [removePoster, setRemovePoster] = useState(false);
-  const [removeBanner, setRemoveBanner] = useState(false);
+  const [artists, setArtists] = useState([]);
+  const [artistName, setArtistName] = useState("");
+  const [artistImage, setArtistImage] = useState(null);
+  const [artistPreview, setArtistPreview] = useState(null);
 
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState({});
+  const [gallery, setGallery] = useState([]);
+  const [tickets, setTickets] = useState(initialTickets);
 
+  // Load the existing event.
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
 
-    const fetchEvent = async () => {
+    const loadEvent = async () => {
       try {
-        setLoading(true);
         setError("");
 
-        const response = await api.get(`events/${id}/`, {
-          signal: controller.signal,
-        });
-
+        const response = await api.get(`events/${id}/`);
         const event = response.data;
 
-        const localDate = new Date(event.date);
-        const timezoneOffset = localDate.getTimezoneOffset() * 60000;
+        if (!active) return;
 
-        const formattedDate = new Date(
-          localDate.getTime() - timezoneOffset
-        )
-          .toISOString()
-          .slice(0, 16);
+        setEventStatus(event.status || "DRAFT");
 
         setFormData({
           name: event.name || "",
           venue: event.venue || "",
           category: event.category || "MUSIC",
           description: event.description || "",
-          date: formattedDate,
+          date: toDateInput(event.date),
         });
 
-        setCurrentPoster(event.poster_image || null);
-        setCurrentBanner(event.banner_image || null);
+        setPosterPreview(getImageUrl(event.poster_image));
+        setBannerPreview(getImageUrl(event.banner_image));
 
-        setTicketTypes(
-          (event.ticket_types || []).map((ticket) => ({
-            id: ticket.id,
-            name: ticket.name,
-            price: ticket.price,
-            total_quantity: ticket.total_quantity,
-            available_quantity: ticket.available_quantity,
+        setArtists(
+          (event.artists || []).map((artist) => ({
+            id: artist.id,
+            name: artist.name,
+            image: null,
+            preview: getImageUrl(artist.image),
+            saved: true,
           }))
         );
+
+        setGallery(
+          (event.gallery_images || []).map((image) => ({
+            id: image.id,
+            file: null,
+            caption: image.caption || "",
+            preview: getImageUrl(image.image),
+            saved: true,
+          }))
+        );
+
+        if (Array.isArray(event.ticket_types)) {
+          setTickets(
+            initialTickets.map((initial) => {
+              const saved = event.ticket_types.find(
+                (ticket) => ticket.name === initial.name
+              );
+
+              return saved
+                ? {
+                    name: saved.name,
+                    price: String(saved.price),
+                    total_quantity: String(saved.total_quantity),
+                    available_quantity: saved.available_quantity,
+                  }
+                : initial;
+            })
+          );
+        }
       } catch (err) {
-        if (
-          err.name !== "CanceledError" &&
-          err.code !== "ERR_CANCELED"
-        ) {
+        if (active) {
           setError(
-            err.response?.data?.detail ||
-              "Unable to load event details."
+            getErrorMessage(err.response?.data) ||
+              "Unable to load this event."
           );
         }
       } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (active) setInitialLoading(false);
       }
     };
 
-    fetchEvent();
+    loadEvent();
 
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
-  const handleChange = (e) => {
+  const handleEventChange = (e) => {
     const { name, value } = e.target;
 
     setFormData((previous) => ({
@@ -116,19 +183,8 @@ function EditEvent() {
     }));
   };
 
-  const handleTicketChange = (index, field, value) => {
-    setTicketTypes((previous) =>
-      previous.map((ticket, i) =>
-        i === index
-          ? { ...ticket, [field]: value }
-          : ticket
-      )
-    );
-  };
-
-  const handleImageChange = (e, type) => {
-    const file = e.target.files[0];
-
+  const handleMainImage = (e, type) => {
+    const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
@@ -139,40 +195,131 @@ function EditEvent() {
 
     setError("");
 
-    const previewUrl = URL.createObjectURL(file);
+    const preview = URL.createObjectURL(file);
 
     if (type === "poster") {
-      if (posterPreview) URL.revokeObjectURL(posterPreview);
-
       setPoster(file);
-      setPosterPreview(previewUrl);
-      setRemovePoster(false);
+      setPosterPreview(preview);
     } else {
-      if (bannerPreview) URL.revokeObjectURL(bannerPreview);
-
       setBanner(file);
-      setBannerPreview(previewUrl);
-      setRemoveBanner(false);
+      setBannerPreview(preview);
+    }
+
+    e.target.value = "";
+  };
+
+  const handleTicketChange = (index, field, value) => {
+    setTickets((previous) =>
+      previous.map((ticket, ticketIndex) =>
+        ticketIndex === index
+          ? { ...ticket, [field]: value }
+          : ticket
+      )
+    );
+  };
+
+  const handleArtistImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid artist image.");
+      e.target.value = "";
+      return;
+    }
+
+    setArtistImage(file);
+    setArtistPreview(URL.createObjectURL(file));
+    setError("");
+    e.target.value = "";
+  };
+
+  const addArtist = () => {
+    if (!artistName.trim()) {
+      setError("Please enter the artist name.");
+      return;
+    }
+
+    setArtists((previous) => [
+      ...previous,
+      {
+        id: crypto.randomUUID(),
+        name: artistName.trim(),
+        image: artistImage,
+        preview: artistPreview,
+        saved: false,
+      },
+    ]);
+
+    setArtistName("");
+    setArtistImage(null);
+    setArtistPreview(null);
+    setError("");
+  };
+
+  const removeArtist = async (artist) => {
+    try {
+      if (artist.saved) {
+        await api.delete(`events/${id}/artists/${artist.id}/`);
+      }
+
+      setArtists((previous) =>
+        previous.filter((item) => item.id !== artist.id)
+      );
+    } catch (err) {
+      setError(getErrorMessage(err.response?.data));
     }
   };
 
-  const handleRemoveImage = (type) => {
-    if (type === "poster") {
-      if (posterPreview) URL.revokeObjectURL(posterPreview);
+  const addGalleryImages = (e) => {
+    const files = Array.from(e.target.files || []);
 
-      setPoster(null);
-      setPosterPreview(null);
-      setRemovePoster(true);
+    const validFiles = files.filter((file) =>
+      file.type.startsWith("image/")
+    );
+
+    if (validFiles.length !== files.length) {
+      setError("Only image files can be added to the gallery.");
     } else {
-      if (bannerPreview) URL.revokeObjectURL(bannerPreview);
+      setError("");
+    }
 
-      setBanner(null);
-      setBannerPreview(null);
-      setRemoveBanner(true);
+    const newImages = validFiles.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      caption: "",
+      preview: URL.createObjectURL(file),
+      saved: false,
+    }));
+
+    setGallery((previous) => [...previous, ...newImages]);
+
+    e.target.value = "";
+  };
+
+  const removeGalleryImage = async (item) => {
+    try {
+      if (item.saved) {
+        await api.delete(`events/${id}/gallery/${item.id}/`);
+      }
+
+      setGallery((previous) =>
+        previous.filter((image) => image.id !== item.id)
+      );
+    } catch (err) {
+      setError(getErrorMessage(err.response?.data));
     }
   };
 
-  const validateForm = () => {
+  const updateGalleryCaption = (imageId, caption) => {
+    setGallery((previous) =>
+      previous.map((item) =>
+        item.id === imageId ? { ...item, caption } : item
+      )
+    );
+  };
+
+  const validateEvent = () => {
     const errors = {};
 
     if (!formData.name.trim()) {
@@ -189,492 +336,984 @@ function EditEvent() {
       errors.date = "Event date must be in the future.";
     }
 
-    if (ticketTypes.length === 0) {
-      errors.ticket_types = "At least one ticket type is required.";
-    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
-    ticketTypes.forEach((ticket, index) => {
+  const validateTickets = () => {
+    const errors = {};
+
+    tickets.forEach((ticket, index) => {
       const price = Number(ticket.price);
-      const total = Number(ticket.total_quantity);
+      const quantity = Number(ticket.total_quantity);
 
-      if (!Number.isFinite(price) || price <= 0) {
-        errors[`ticket_price_${index}`] =
+      if (
+        ticket.price === "" ||
+        !Number.isFinite(price) ||
+        price <= 0
+      ) {
+        errors[`ticket_${index}_price`] =
           `${ticket.name} price must be greater than zero.`;
       }
 
-      if (!Number.isInteger(total) || total <= 0) {
-        errors[`ticket_quantity_${index}`] =
-          `${ticket.name} quantity must be a positive integer.`;
+      if (
+        ticket.total_quantity === "" ||
+        !Number.isInteger(quantity) ||
+        quantity <= 0
+      ) {
+        errors[`ticket_${index}_quantity`] =
+          `${ticket.name} quantity must be a positive whole number.`;
       }
     });
 
     setFieldErrors(errors);
-
     return Object.keys(errors).length === 0;
   };
 
-  const getErrorMessage = (data) => {
-    if (!data) return "Unable to update event.";
+  // Update the existing event details.
+  const saveEventDetails = async () => {
+    const payload = {
+      name: formData.name.trim(),
+      venue: formData.venue.trim(),
+      category: formData.category,
+      description: formData.description.trim(),
+      date: new Date(formData.date).toISOString(),
+    };
 
-    if (typeof data === "string") return data;
-
-    if (data.detail) return data.detail;
-    if (data.error) return data.error;
-
-    return Object.entries(data)
-      .map(([field, messages]) => {
-        const message = Array.isArray(messages)
-          ? messages.join(" ")
-          : typeof messages === "object"
-            ? JSON.stringify(messages)
-            : String(messages);
-
-        return `${field}: ${message}`;
-      })
-      .join(" | ");
+    await api.patch(`events/${id}/update/`, payload);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    setError("");
-    setFieldErrors({});
-
-    if (!validateForm()) return;
+  const saveMainImages = async () => {
+    if (!poster && !banner) return;
 
     const payload = new FormData();
 
-    payload.append("name", formData.name.trim());
-    payload.append("venue", formData.venue.trim());
-    payload.append("category", formData.category);
-    payload.append("description", formData.description.trim());
-    payload.append("date", new Date(formData.date).toISOString());
+    if (poster) payload.append("poster_image", poster);
+    if (banner) payload.append("banner_image", banner);
 
-    payload.append(
-      "ticket_types",
-      JSON.stringify(
-        ticketTypes.map((ticket) => ({
-          name: ticket.name,
-          price: Number(ticket.price),
-          total_quantity: Number(ticket.total_quantity),
-        }))
-      )
-    );
+    await api.patch(`events/${id}/update/`, payload, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
 
-    if (poster) {
-      payload.append("poster_image", poster);
-    } else if (removePoster) {
-      payload.append("poster_image", "");
+    setPoster(null);
+    setBanner(null);
+  };
+
+  const saveArtists = async () => {
+    for (const artist of artists) {
+      if (artist.saved) continue;
+
+      const payload = new FormData();
+      payload.append("name", artist.name);
+
+      if (artist.image) {
+        payload.append("image", artist.image);
+      }
+
+      const response = await api.post(
+        `events/${id}/artists/`,
+        payload,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      const savedArtistId = response.data?.id;
+
+      if (savedArtistId) {
+        setArtists((previous) =>
+          previous.map((item) =>
+            item.id === artist.id
+              ? {
+                  ...item,
+                  id: savedArtistId,
+                  image: null,
+                  saved: true,
+                }
+              : item
+          )
+        );
+      }
+    }
+  };
+
+  const saveGallery = async () => {
+    for (const item of gallery) {
+      if (item.saved || !item.file) continue;
+
+      const payload = new FormData();
+      payload.append("image", item.file);
+      payload.append("caption", item.caption);
+
+      const response = await api.post(
+        `events/${id}/gallery/`,
+        payload,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+
+      const savedImageId = response.data?.id;
+
+      if (savedImageId) {
+        setGallery((previous) =>
+          previous.map((image) =>
+            image.id === item.id
+              ? {
+                  ...image,
+                  id: savedImageId,
+                  file: null,
+                  saved: true,
+                }
+              : image
+          )
+        );
+      }
+    }
+  };
+
+  const saveTickets = async () => {
+    const payload = {
+      ticket_types: tickets.map((ticket) => ({
+        name: ticket.name,
+        price: Number(ticket.price),
+        total_quantity: Number(ticket.total_quantity),
+      })),
+    };
+
+    await api.patch(`events/${id}/update/`, payload);
+  };
+
+  // Save the current progress before moving to another step.
+  const saveProgress = async (stepToSave) => {
+    if (!validateEvent()) {
+      setCurrentStep(0);
+      return false;
     }
 
-    if (banner) {
-      payload.append("banner_image", banner);
-    } else if (removeBanner) {
-      payload.append("banner_image", "");
-    }
+    setLoading(true);
+    setError("");
 
     try {
-      setSaving(true);
+      await saveEventDetails();
+      await saveMainImages();
 
-      await api.patch(`events/${id}/update/`, payload);
+      if (stepToSave >= 2) {
+        await saveArtists();
+      }
+
+      if (stepToSave >= 3) {
+        await saveGallery();
+      }
+
+      if (stepToSave >= 4) {
+        if (!validateTickets()) {
+          setCurrentStep(3);
+          return false;
+        }
+
+        await saveTickets();
+      }
+
+      return true;
+    } catch (err) {
+      setError(getErrorMessage(err.response?.data));
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const nextStep = async () => {
+    setError("");
+
+    if (currentStep === 0 && !validateEvent()) return;
+    if (currentStep === 3 && !validateTickets()) return;
+
+    const next = Math.min(currentStep + 1, 4);
+    const saved = await saveProgress(next);
+
+    if (saved) {
+      setFieldErrors({});
+      setCurrentStep(next);
+    }
+  };
+
+  const previousStep = async () => {
+    if (currentStep === 0 || loading) return;
+
+    const previous = Math.max(currentStep - 1, 0);
+    const saved = await saveProgress(previous);
+
+    if (saved) {
+      setError("");
+      setFieldErrors({});
+      setCurrentStep(previous);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!validateEvent()) {
+      setCurrentStep(0);
+      return;
+    }
+
+    if (!validateTickets()) {
+      setCurrentStep(3);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      await saveEventDetails();
+      await saveMainImages();
+      await saveArtists();
+      await saveGallery();
+      await saveTickets();
 
       alert("Event updated successfully!");
       navigate(`/admin/events/${id}`);
     } catch (err) {
       setError(getErrorMessage(err.response?.data));
     } finally {
-      setSaving(false);
+      setLoading(false);
     }
   };
 
-  if (loading) {
+  const formatDate = (value) => {
+    if (!value) return "Not selected";
+    return new Date(value).toLocaleString();
+  };
+
+  if (initialLoading) {
     return (
-      <div className="text-center py-16 text-gray-500">
-        Loading event details...
+      <div className="min-h-screen bg-gray-50 p-6 text-gray-600">
+        Loading event...
       </div>
     );
   }
 
   if (error && !formData.name) {
     return (
-      <div className="bg-white rounded-xl p-8 shadow-sm">
-        <p className="text-red-600 mb-5">{error}</p>
-
-        <Link
-          to="/admin/events"
-          className="text-blue-600 hover:underline"
-        >
-          Back to Events
-        </Link>
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="mx-auto max-w-5xl rounded-xl border border-red-200 bg-white p-6">
+          <p className="text-sm text-red-700">{error}</p>
+          <Link
+            to="/admin/events"
+            className="mt-4 inline-block rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
+          >
+            Back to Events
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800">
-            Edit Event
-          </h1>
+    <div className="min-h-screen bg-gray-50 p-4 md:p-7">
+      <div className="mx-auto max-w-5xl">
 
-          <p className="text-gray-500 mt-2">
-            Update event information, images, ticket prices and quantities.
-          </p>
-        </div>
-
-        <Link
-          to={`/admin/events/${id}`}
-          className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
-        >
-          Back to Event
-        </Link>
-      </div>
-
-      {error && (
-        <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700">
-          {error}
-        </div>
-      )}
-
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 md:p-8"
-      >
-        {/* Event Information */}
-        <h2 className="text-xl font-semibold text-gray-800 mb-6">
-          Event Information
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Event Name *
-            </label>
-
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              maxLength={200}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-
-            {fieldErrors.name && (
-              <p className="text-red-600 text-sm mt-1">
-                {fieldErrors.name}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Venue *
-            </label>
-
-            <input
-              type="text"
-              name="venue"
-              value={formData.venue}
-              onChange={handleChange}
-              required
-              maxLength={255}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-
-            {fieldErrors.venue && (
-              <p className="text-red-600 text-sm mt-1">
-                {fieldErrors.venue}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Category *
-            </label>
-
-            <select
-              name="category"
-              value={formData.category}
-              onChange={handleChange}
-              className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white"
-            >
-              {categories.map((category) => (
-                <option key={category.value} value={category.value}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Event Date and Time *
-            </label>
-
-            <input
-              type="datetime-local"
-              name="date"
-              value={formData.date}
-              onChange={handleChange}
-              required
-              className="w-full border border-gray-300 rounded-lg px-4 py-3"
-            />
-
-            {fieldErrors.date && (
-              <p className="text-red-600 text-sm mt-1">
-                {fieldErrors.date}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Description
-          </label>
-
-          <textarea
-            name="description"
-            value={formData.description}
-            onChange={handleChange}
-            rows={5}
-            className="w-full border border-gray-300 rounded-lg px-4 py-3 resize-y"
-          />
-        </div>
-
-        {/* Event Images */}
-        <div className="mt-10">
-          <h2 className="text-xl font-semibold text-gray-800 mb-2">
-            Event Images
-          </h2>
-
-          <p className="text-sm text-gray-500 mb-6">
-            Replace or remove the existing poster and banner.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Poster */}
-            <div>
-              <h3 className="font-medium text-gray-800 mb-3">
-                Event Poster
-              </h3>
-
-              <div className="w-48 h-64 mx-auto rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
-                <DefaultImage
-                  src={
-                    removePoster
-                      ? null
-                      : posterPreview || currentPoster
-                  }
-                  type="poster"
-                  alt="Event poster"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <label className="block text-sm font-medium text-gray-700 mt-4 mb-2">
-                Choose New Poster
-              </label>
-
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleImageChange(e, "poster")}
-                className="w-full text-sm"
-              />
-
-              {(currentPoster || poster) && !removePoster && (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveImage("poster")}
-                  className="mt-3 text-sm text-red-600 hover:underline"
-                >
-                  Remove Poster
-                </button>
-              )}
-
-              {removePoster && (
-                <button
-                  type="button"
-                  onClick={() => setRemovePoster(false)}
-                  className="mt-3 text-sm text-blue-600 hover:underline"
-                >
-                  Undo Remove
-                </button>
-              )}
-            </div>
-
-            {/* Banner */}
-            <div>
-              <h3 className="font-medium text-gray-800 mb-3">
-                Event Banner
-              </h3>
-
-              <div className="w-full aspect-[16/9] rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
-                <DefaultImage
-                  src={
-                    removeBanner
-                      ? null
-                      : bannerPreview || currentBanner
-                  }
-                  type="banner"
-                  alt="Event banner"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <label className="block text-sm font-medium text-gray-700 mt-4 mb-2">
-                Choose New Banner
-              </label>
-
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleImageChange(e, "banner")}
-                className="w-full text-sm"
-              />
-
-              {(currentBanner || banner) && !removeBanner && (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveImage("banner")}
-                  className="mt-3 text-sm text-red-600 hover:underline"
-                >
-                  Remove Banner
-                </button>
-              )}
-
-              {removeBanner && (
-                <button
-                  type="button"
-                  onClick={() => setRemoveBanner(false)}
-                  className="mt-3 text-sm text-blue-600 hover:underline"
-                >
-                  Undo Remove
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Ticket Types */}
-        <div className="mt-10">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">
-            Ticket Types and Pricing
-          </h2>
-
-          {fieldErrors.ticket_types && (
-            <p className="text-red-600 text-sm mb-4">
-              {fieldErrors.ticket_types}
+            <h1 className="text-2xl font-bold text-gray-800">
+              Edit Event
+            </h1>
+            <p className="mt-1 text-sm text-gray-500">
+              Update your event using the steps below.
             </p>
-          )}
+          </div>
 
-          <div className="space-y-5">
-            {ticketTypes.map((ticket, index) => (
+          <Link
+            to="/admin/events"
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+          >
+            ← Back to Events
+          </Link>
+        </div>
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-gray-500">
+            Event ID: #{id}
+          </p>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${
+              eventStatus === "PUBLISHED"
+                ? "bg-green-100 text-green-700"
+                : eventStatus === "CANCELLED"
+                  ? "bg-red-100 text-red-700"
+                  : "bg-amber-100 text-amber-700"
+            }`}
+          >
+            {eventStatus}
+          </span>
+        </div>
+
+        {/* Step progress */}
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-gray-700">
+              Step {currentStep + 1} of 5
+            </p>
+            <p className="text-sm font-medium text-blue-700">
+              {steps[currentStep]}
+            </p>
+          </div>
+
+          <div className="mb-4 flex gap-1.5">
+            {steps.map((step, index) => (
               <div
-                key={ticket.id || ticket.name}
-                className="border border-gray-200 rounded-lg p-5"
-              >
-                <h3 className="font-semibold text-gray-800 mb-4">
-                  {ticket.name}
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Price
-                    </label>
-
-                    <input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      value={ticket.price}
-                      onChange={(e) =>
-                        handleTicketChange(index, "price", e.target.value)
-                      }
-                      className="w-full border border-gray-300 rounded-lg px-4 py-3"
-                    />
-
-                    {fieldErrors[`ticket_price_${index}`] && (
-                      <p className="text-red-600 text-sm mt-1">
-                        {fieldErrors[`ticket_price_${index}`]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Total Quantity
-                    </label>
-
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={ticket.total_quantity}
-                      onChange={(e) =>
-                        handleTicketChange(
-                          index,
-                          "total_quantity",
-                          e.target.value
-                        )
-                      }
-                      className="w-full border border-gray-300 rounded-lg px-4 py-3"
-                    />
-
-                    {fieldErrors[`ticket_quantity_${index}`] && (
-                      <p className="text-red-600 text-sm mt-1">
-                        {fieldErrors[`ticket_quantity_${index}`]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Currently Available
-                    </label>
-
-                    <input
-                      type="number"
-                      value={ticket.available_quantity}
-                      readOnly
-                      className="w-full border border-gray-200 bg-gray-100 rounded-lg px-4 py-3"
-                    />
-                  </div>
-                </div>
-              </div>
+                key={step}
+                className={`h-2 flex-1 rounded-full ${
+                  index <= currentStep ? "bg-blue-700" : "bg-gray-200"
+                }`}
+              />
             ))}
           </div>
 
-          <p className="text-sm text-gray-500 mt-4">
-            Available ticket quantities are recalculated by the backend.
-            Existing confirmed bookings are preserved.
-          </p>
+          <div className="hidden grid-cols-5 gap-2 md:grid">
+            {steps.map((step, index) => (
+              <div
+                key={step}
+                className={`text-center text-xs font-semibold ${
+                  index === currentStep
+                    ? "text-blue-700"
+                    : index < currentStep
+                      ? "text-green-700"
+                      : "text-gray-400"
+                }`}
+              >
+                {index + 1}. {step}
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex flex-wrap justify-end gap-3 mt-8">
-          <Link
-            to={`/admin/events/${id}`}
-            className="px-6 py-3 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
-          >
-            Cancel
-          </Link>
+        {error && (
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
 
+        {/* STEP 1: EVENT DETAILS */}
+        {currentStep === 0 && (
+          <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="border-b border-gray-100 pb-3">
+              <h2 className="text-lg font-bold text-gray-800">
+                Event Details
+              </h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Update the basic information and main event images.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Event Name *
+                </label>
+                <input
+                  name="name"
+                  value={formData.name}
+                  onChange={handleEventChange}
+                  placeholder="Enter event name"
+                  className={inputClass}
+                />
+                {fieldErrors.name && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.name}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Venue *
+                </label>
+                <input
+                  name="venue"
+                  value={formData.venue}
+                  onChange={handleEventChange}
+                  placeholder="Enter event venue"
+                  className={inputClass}
+                />
+                {fieldErrors.venue && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.venue}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Category *
+                </label>
+                <select
+                  name="category"
+                  value={formData.category}
+                  onChange={handleEventChange}
+                  className={inputClass}
+                >
+                  {categories.map((category) => (
+                    <option key={category.value} value={category.value}>
+                      {category.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Event Date and Time *
+                </label>
+                <input
+                  type="datetime-local"
+                  name="date"
+                  value={formData.date}
+                  onChange={handleEventChange}
+                  className={inputClass}
+                />
+                {fieldErrors.date && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.date}
+                  </p>
+                )}
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Description
+                </label>
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleEventChange}
+                  rows={4}
+                  placeholder="Describe your event..."
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-7 border-t border-gray-100 pt-5 md:grid-cols-2">
+              <div>
+                <h3 className="mb-3 text-sm font-bold text-gray-700">
+                  Event Poster
+                </h3>
+                <div className="mx-auto h-56 w-40 overflow-hidden rounded-lg border bg-gray-50">
+                  <DefaultImage
+                    src={posterPreview}
+                    type="poster"
+                    alt="Poster preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleMainImage(e, "poster")}
+                  className="mt-4 w-full text-sm text-gray-600"
+                />
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-sm font-bold text-gray-700">
+                  Event Banner
+                </h3>
+                <div className="aspect-video w-full overflow-hidden rounded-lg border bg-gray-50">
+                  <DefaultImage
+                    src={bannerPreview}
+                    type="banner"
+                    alt="Banner preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleMainImage(e, "banner")}
+                  className="mt-4 w-full text-sm text-gray-600"
+                />
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* STEP 2: ARTISTS */}
+        {currentStep === 1 && (
+          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="mb-5 border-b border-gray-100 pb-3">
+              <h2 className="text-lg font-bold text-gray-800">Artists</h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Add or remove performers participating in this event.
+                This step is optional.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Artist Name
+                </label>
+                <input
+                  value={artistName}
+                  onChange={(e) => setArtistName(e.target.value)}
+                  placeholder="Enter artist name"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                  Artist Image
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleArtistImage}
+                  className="w-full text-sm text-gray-600"
+                />
+              </div>
+
+              {artistPreview && (
+                <div className="flex items-center gap-3 md:col-span-2">
+                  <img
+                    src={artistPreview}
+                    alt="Artist preview"
+                    className="h-16 w-16 rounded-lg object-cover"
+                  />
+                  <span className="text-xs text-gray-500">
+                    Artist image preview
+                  </span>
+                </div>
+              )}
+
+              <div className="md:col-span-2">
+                <button
+                  type="button"
+                  onClick={addArtist}
+                  className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+                >
+                  + Add Artist
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <h3 className="mb-3 text-sm font-bold text-gray-700">
+                Added Artists ({artists.length})
+              </h3>
+
+              {artists.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+                  No artists added. You can skip this step.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {artists.map((artist) => (
+                    <div
+                      key={artist.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {artist.preview ? (
+                          <img
+                            src={artist.preview}
+                            alt={artist.name}
+                            className="h-14 w-14 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-gray-100 text-xl font-bold text-gray-500">
+                            {artist.name.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+
+                        <p className="truncate text-sm font-semibold text-gray-800">
+                          {artist.name}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => removeArtist(artist)}
+                        className="shrink-0 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* STEP 3: GALLERY */}
+        {currentStep === 2 && (
+          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="mb-5 border-b border-gray-100 pb-3">
+              <h2 className="text-lg font-bold text-gray-800">
+                Event Gallery
+              </h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Add or remove photos showcasing your event.
+                This step is optional.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+              <p className="mb-3 text-sm font-semibold text-gray-700">
+                Select Gallery Images
+              </p>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={addGalleryImages}
+                className="mx-auto block w-full max-w-sm text-sm text-gray-600"
+              />
+              <p className="mt-2 text-xs text-gray-400">
+                You can select multiple images at once.
+              </p>
+            </div>
+
+            <div className="mt-5">
+              <h3 className="mb-3 text-sm font-bold text-gray-700">
+                Gallery Images ({gallery.length})
+              </h3>
+
+              {gallery.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+                  No gallery images added. You can skip this step.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                  {gallery.map((item) => (
+                    <div
+                      key={item.id}
+                      className="overflow-hidden rounded-lg border border-gray-200"
+                    >
+                      <img
+                        src={item.preview}
+                        alt="Gallery preview"
+                        className="h-36 w-full object-cover"
+                      />
+                      <div className="space-y-2 p-3">
+                        <input
+                          value={item.caption}
+                          onChange={(e) =>
+                            updateGalleryCaption(item.id, e.target.value)
+                          }
+                          placeholder="Image caption (optional)"
+                          className={inputClass}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeGalleryImage(item)}
+                          className="w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          Remove Image
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* STEP 4: TICKETS */}
+        {currentStep === 3 && (
+          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="mb-5 border-b border-gray-100 pb-3">
+              <h2 className="text-lg font-bold text-gray-800">
+                Ticket Configuration
+              </h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Update the price and total quantity for each ticket type.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {tickets.map((ticket, index) => (
+                <div
+                  key={ticket.name}
+                  className="rounded-lg border border-gray-200 p-4"
+                >
+                  <h3 className="mb-3 text-sm font-bold text-gray-800">
+                    {ticket.name.charAt(0) +
+                      ticket.name.slice(1).toLowerCase()} Tickets
+                  </h3>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                        Ticket Price *
+                      </label>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={ticket.price}
+                        onChange={(e) =>
+                          handleTicketChange(index, "price", e.target.value)
+                        }
+                        placeholder="Enter price"
+                        className={inputClass}
+                      />
+                      {fieldErrors[`ticket_${index}_price`] && (
+                        <p className="mt-1 text-xs text-red-600">
+                          {fieldErrors[`ticket_${index}_price`]}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                        Total Quantity *
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={ticket.total_quantity}
+                        onChange={(e) =>
+                          handleTicketChange(
+                            index,
+                            "total_quantity",
+                            e.target.value
+                          )
+                        }
+                        placeholder="Enter quantity"
+                        className={inputClass}
+                      />
+                      {fieldErrors[`ticket_${index}_quantity`] && (
+                        <p className="mt-1 text-xs text-red-600">
+                          {fieldErrors[`ticket_${index}_quantity`]}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {ticket.available_quantity !== undefined && (
+                    <p className="mt-3 text-xs text-gray-500">
+                      Currently available: {ticket.available_quantity}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* STEP 5: REVIEW */}
+        {currentStep === 4 && (
+          <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
+            <div className="border-b border-gray-100 pb-3">
+              <h2 className="text-lg font-bold text-gray-800">
+                Review Your Changes
+              </h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Check the updated event information before saving.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              {posterPreview && (
+                <img
+                  src={posterPreview}
+                  alt="Event poster"
+                  className="h-40 w-28 rounded-lg object-cover"
+                />
+              )}
+              {bannerPreview && (
+                <img
+                  src={bannerPreview}
+                  alt="Event banner"
+                  className="h-40 max-w-sm rounded-lg object-cover"
+                />
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[
+                ["Event Name", formData.name],
+                ["Venue", formData.venue],
+                [
+                  "Category",
+                  categories.find(
+                    (item) => item.value === formData.category
+                  )?.label,
+                ],
+                ["Date and Time", formatDate(formData.date)],
+                ["Current Status", eventStatus],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-gray-50 p-3">
+                  <p className="text-xs font-medium text-gray-500">
+                    {label}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                    {value || "Not provided"}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {formData.description && (
+              <div>
+                <h3 className="mb-2 text-sm font-bold text-gray-700">
+                  Description
+                </h3>
+                <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                  {formData.description}
+                </p>
+              </div>
+            )}
+
+            <div>
+              <h3 className="mb-3 text-sm font-bold text-gray-700">
+                Artists ({artists.length})
+              </h3>
+
+              {artists.length === 0 ? (
+                <p className="text-sm text-gray-500">No artists added.</p>
+              ) : (
+                <div className="flex flex-wrap gap-3">
+                  {artists.map((artist) => (
+                    <div
+                      key={artist.id}
+                      className="flex items-center gap-2 rounded-lg bg-gray-50 p-2"
+                    >
+                      {artist.preview && (
+                        <img
+                          src={artist.preview}
+                          alt={artist.name}
+                          className="h-9 w-9 rounded-full object-cover"
+                        />
+                      )}
+                      <span className="text-sm font-medium text-gray-800">
+                        {artist.name}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-3 text-sm font-bold text-gray-700">
+                Gallery ({gallery.length})
+              </h3>
+
+              {gallery.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  No gallery images added.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {gallery.map((item) => (
+                    <img
+                      key={item.id}
+                      src={item.preview}
+                      alt={item.caption || "Gallery image"}
+                      className="h-20 w-24 rounded-lg object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h3 className="mb-3 text-sm font-bold text-gray-700">
+                Ticket Summary
+              </h3>
+
+              <div className="overflow-x-auto rounded-lg border border-gray-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-gray-50 text-xs text-gray-600">
+                    <tr>
+                      <th className="p-3">Ticket</th>
+                      <th className="p-3">Price</th>
+                      <th className="p-3">Quantity</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tickets.map((ticket) => (
+                      <tr key={ticket.name} className="border-t">
+                        <td className="p-3 font-semibold text-gray-800">
+                          {ticket.name}
+                        </td>
+                        <td className="p-3 text-gray-700">
+                          {ticket.price}
+                        </td>
+                        <td className="p-3 text-gray-700">
+                          {ticket.total_quantity}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
+              <p className="text-sm font-semibold text-blue-800">
+                Ready to save?
+              </p>
+              <p className="mt-1 text-xs text-blue-700">
+                Your changes will be saved to this existing event. Its current
+                status ({eventStatus}) will be preserved.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* Navigation */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pb-6">
           <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-3 rounded-lg bg-blue-700 text-white font-medium hover:bg-blue-800 disabled:opacity-60"
+            type="button"
+            onClick={previousStep}
+            disabled={currentStep === 0 || loading}
+            className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {saving ? "Saving Changes..." : "Save Changes"}
+            ← Previous
           </button>
+
+          <div className="flex flex-wrap gap-3">
+            {currentStep < 4 ? (
+              <button
+                type="button"
+                onClick={nextStep}
+                disabled={loading}
+                className="rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+              >
+                {loading
+                  ? "Saving Progress..."
+                  : currentStep === 1 || currentStep === 2
+                    ? "Continue / Skip →"
+                    : "Next →"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={loading}
+                className="min-w-44 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? "Saving Changes..." : "Save Changes"}
+              </button>
+            )}
+          </div>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
