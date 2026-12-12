@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../services/api";
@@ -8,7 +7,10 @@ import DefaultImage from "../../components/common/DefaultImage";
 function EventDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+
+  const isAdmin =
+    isAuthenticated && (user?.is_staff || user?.is_superuser);
 
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -20,6 +22,11 @@ function EventDetails() {
   const [bookingMessage, setBookingMessage] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
+
+  const eventStatus = event?.status?.toUpperCase();
+
+  const isCancelled = eventStatus === "CANCELLED";
+  const canBook = eventStatus === "PUBLISHED" && !isAdmin;
 
   // Fetch event details.
   useEffect(() => {
@@ -61,6 +68,8 @@ function EventDetails() {
 
   // Handle ticket selection.
   const handleTicketChange = (ticketId) => {
+    if (!canBook) return;
+
     setSelectedTicket(String(ticketId));
     setQuantity(1);
     setBookingMessage("");
@@ -69,6 +78,21 @@ function EventDetails() {
 
   // Open confirmation summary.
   const handleReviewBooking = () => {
+    if (isAdmin) {
+      setBookingMessage("Admins cannot book tickets.");
+      return;
+    }
+
+    if (isCancelled) {
+      setBookingMessage("This event has been cancelled.");
+      return;
+    }
+
+    if (!canBook) {
+      setBookingMessage("This event is not available for booking.");
+      return;
+    }
+
     if (!isAuthenticated) {
       navigate("/login");
       return;
@@ -96,7 +120,11 @@ function EventDetails() {
 
   // Confirm and submit booking.
   const handleBooking = async () => {
-    if (!selectedTicketData) return;
+    if (!canBook || !isAuthenticated || !selectedTicketData) {
+      setShowConfirmation(false);
+      setBookingMessage("You are not allowed to book this event.");
+      return;
+    }
 
     setBookingLoading(true);
     setBookingMessage("");
@@ -190,6 +218,12 @@ function EventDetails() {
             <p className="text-gray-200 mt-2 text-sm md:text-base">
               {new Date(event.date).toLocaleString()}
             </p>
+
+            {isCancelled && (
+              <span className="inline-block mt-3 bg-red-700 text-white px-4 py-2 rounded-lg font-bold">
+                EVENT CANCELLED
+              </span>
+            )}
           </div>
         </div>
       </section>
@@ -231,6 +265,15 @@ function EventDetails() {
                     <p>
                       <strong className="text-gray-800">Date:</strong>{" "}
                       {new Date(event.date).toLocaleString()}
+                    </p>
+
+                    <p>
+                      <strong className="text-gray-800">Status:</strong>{" "}
+                      <span className={
+                        isCancelled ? "text-red-600 font-semibold" : "text-green-600 font-semibold"
+                      }>
+                        {event.status}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -329,144 +372,177 @@ function EventDetails() {
           {/* Ticket Booking Panel */}
           <aside>
             <div className="bg-white rounded-xl border shadow-sm p-5 md:p-6 lg:sticky lg:top-24">
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
-                Book Tickets
-              </h2>
 
-              <p className="text-sm text-gray-500 mb-6">
-                Choose your preferred ticket type.
-              </p>
-
-              <div className="space-y-4">
-                {event.ticket_types?.map((ticket) => (
-                  <div
-                    key={ticket.id}
-                    className={`border rounded-xl p-4 transition ${
-                      selectedTicket === String(ticket.id)
-                        ? "border-blue-600 bg-blue-50"
-                        : "border-gray-200"
-                    }`}
-                  >
-                    <div className="flex justify-between items-center gap-3">
-                      <h3 className="font-bold text-gray-900">
-                        {ticket.name}
-                      </h3>
-
-                      <span className="text-lg font-bold text-blue-700">
-                        ₹{ticket.price}
-                      </span>
-                    </div>
-
-                    <p className="text-sm text-gray-500 mt-2">
-                      {ticket.available_quantity > 0
-                        ? `${ticket.available_quantity} tickets available`
-                        : "Sold Out"}
-                    </p>
-
-                    <button
-                      type="button"
-                      disabled={
-                        ticket.available_quantity === 0 ||
-                        bookingLoading
-                      }
-                      onClick={() => handleTicketChange(ticket.id)}
-                      className={`w-full py-2 rounded-lg mt-4 font-semibold transition ${
-                        selectedTicket === String(ticket.id)
-                          ? "bg-blue-700 text-white"
-                          : "bg-blue-100 text-blue-700 hover:bg-blue-200"
-                      } disabled:opacity-50`}
-                    >
-                      {ticket.available_quantity === 0
-                        ? "Sold Out"
-                        : selectedTicket === String(ticket.id)
-                          ? "Selected"
-                          : "Select Ticket"}
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Quantity */}
-              {selectedTicketData && (
-                <div className="border-t mt-6 pt-6">
-                  <label className="block font-semibold text-gray-800 mb-2">
-                    Ticket Quantity
-                  </label>
-
-                  <input
-                    type="number"
-                    min="1"
-                    max={selectedTicketData.available_quantity}
-                    value={quantity}
-                    disabled={bookingLoading}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    className="border border-gray-300 rounded-lg p-3 w-full"
-                  />
-
-                  {/* Price Summary */}
-                  <div className="bg-gray-50 rounded-xl p-4 mt-5 space-y-3">
-                    <h3 className="font-bold text-gray-900">
-                      Order Summary
-                    </h3>
-
-                    <div className="flex justify-between text-sm text-gray-600">
-                      <span>Ticket Type</span>
-                      <span className="font-medium text-gray-900">
-                        {selectedTicketData.name}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between text-sm text-gray-600">
-                      <span>Price per ticket</span>
-                      <span className="text-gray-900">
-                        ₹{Number(selectedTicketData.price).toFixed(2)}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between text-sm text-gray-600">
-                      <span>Quantity</span>
-                      <span className="text-gray-900">{quantity || 0}</span>
-                    </div>
-
-                    <div className="border-t pt-3 flex justify-between items-center">
-                      <span className="font-bold text-gray-900">
-                        Total Amount
-                      </span>
-
-                      <strong className="text-xl text-red-600">
-                        ₹{totalAmount.toFixed(2)}
-                      </strong>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleReviewBooking}
-                    disabled={bookingLoading}
-                    className="w-full bg-red-600 text-white font-bold py-3 rounded-lg mt-5 hover:bg-red-700 disabled:opacity-50"
-                  >
-                    Review Booking
-                  </button>
+              {isCancelled ? (
+                <div className="text-center py-6">
+                  <h2 className="text-2xl font-bold text-red-600 mb-3">
+                    Event Cancelled
+                  </h2>
+                  <p className="text-gray-600">
+                    This event has been cancelled. Ticket booking is no longer available.
+                  </p>
                 </div>
-              )}
-
-              {bookingMessage && (
-                <p className="mt-5 text-sm font-medium text-blue-700">
-                  {bookingMessage}
-                </p>
-              )}
-
-              {!isAuthenticated && (
-                <p className="text-sm text-gray-500 mt-5">
-                  Please{" "}
+              ) : eventStatus !== "PUBLISHED" ? (
+                <div className="text-center py-6">
+                  <h2 className="text-xl font-bold text-gray-800 mb-3">
+                    Booking Unavailable
+                  </h2>
+                  <p className="text-gray-600">
+                    Tickets are not available for this event.
+                  </p>
+                </div>
+              ) : isAdmin ? (
+                <div className="text-center py-6">
+                  <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                    Guest View
+                  </h2>
+                  <p className="text-gray-600">
+                    You are viewing the website as a guest. Admin accounts cannot book tickets.
+                  </p>
                   <Link
-                    to="/login"
-                    className="text-blue-700 font-semibold hover:underline"
+                    to="/admin"
+                    className="inline-block mt-5 bg-blue-600 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
                   >
-                    log in
-                  </Link>{" "}
-                  to book tickets.
-                </p>
+                    Back to Admin Dashboard
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                    Book Tickets
+                  </h2>
+
+                  <p className="text-sm text-gray-500 mb-6">
+                    Choose your preferred ticket type.
+                  </p>
+
+                  <div className="space-y-4">
+                    {event.ticket_types?.map((ticket) => (
+                      <div
+                        key={ticket.id}
+                        className={`border rounded-xl p-4 transition ${
+                          selectedTicket === String(ticket.id)
+                            ? "border-blue-600 bg-blue-50"
+                            : "border-gray-200"
+                        }`}
+                      >
+                        <div className="flex justify-between items-center gap-3">
+                          <h3 className="font-bold text-gray-900">
+                            {ticket.name}
+                          </h3>
+
+                          <span className="text-lg font-bold text-blue-700">
+                            ₹{ticket.price}
+                          </span>
+                        </div>
+
+                        <p className="text-sm text-gray-500 mt-2">
+                          {ticket.available_quantity > 0
+                            ? `${ticket.available_quantity} tickets available`
+                            : "Sold Out"}
+                        </p>
+
+                        <button
+                          type="button"
+                          disabled={ticket.available_quantity === 0 || bookingLoading}
+                          onClick={() => handleTicketChange(ticket.id)}
+                          className={`w-full py-2 rounded-lg mt-4 font-semibold transition ${
+                            selectedTicket === String(ticket.id)
+                              ? "bg-blue-700 text-white"
+                              : "bg-blue-100 text-blue-700 hover:bg-blue-200"
+                          } disabled:opacity-50`}
+                        >
+                          {ticket.available_quantity === 0
+                            ? "Sold Out"
+                            : selectedTicket === String(ticket.id)
+                              ? "Selected"
+                              : "Select Ticket"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {selectedTicketData && (
+                    <div className="border-t mt-6 pt-6">
+                      <label className="block font-semibold text-gray-800 mb-2">
+                        Ticket Quantity
+                      </label>
+
+                      <input
+                        type="number"
+                        min="1"
+                        max={selectedTicketData.available_quantity}
+                        value={quantity}
+                        disabled={bookingLoading}
+                        onChange={(e) => setQuantity(e.target.value)}
+                        className="border border-gray-300 rounded-lg p-3 w-full"
+                      />
+
+                      <div className="bg-gray-50 rounded-xl p-4 mt-5 space-y-3">
+                        <h3 className="font-bold text-gray-900">
+                          Order Summary
+                        </h3>
+
+                        <div className="flex justify-between text-sm text-gray-600">
+                          <span>Ticket Type</span>
+                          <span className="font-medium text-gray-900">
+                            {selectedTicketData.name}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm text-gray-600">
+                          <span>Price per ticket</span>
+                          <span className="text-gray-900">
+                            ₹{Number(selectedTicketData.price).toFixed(2)}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm text-gray-600">
+                          <span>Quantity</span>
+                          <span className="text-gray-900">{quantity || 0}</span>
+                        </div>
+
+                        <div className="border-t pt-3 flex justify-between items-center">
+                          <span className="font-bold text-gray-900">
+                            Total Amount
+                          </span>
+
+                          <strong className="text-xl text-red-600">
+                            ₹{totalAmount.toFixed(2)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleReviewBooking}
+                        disabled={bookingLoading}
+                        className="w-full bg-red-600 text-white font-bold py-3 rounded-lg mt-5 hover:bg-red-700 disabled:opacity-50"
+                      >
+                        Review Booking
+                      </button>
+                    </div>
+                  )}
+
+                  {bookingMessage && (
+                    <p className="mt-5 text-sm font-medium text-blue-700">
+                      {bookingMessage}
+                    </p>
+                  )}
+
+                  {!isAuthenticated && (
+                    <p className="text-sm text-gray-500 mt-5">
+                      Please{" "}
+                      <Link
+                        to="/login"
+                        className="text-blue-700 font-semibold hover:underline"
+                      >
+                        log in
+                      </Link>{" "}
+                      to book tickets.
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </aside>
@@ -474,7 +550,7 @@ function EventDetails() {
       </div>
 
       {/* Booking Confirmation Modal */}
-      {showConfirmation && selectedTicketData && (
+      {showConfirmation && canBook && selectedTicketData && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
             <h2 className="text-2xl font-bold text-gray-900">
