@@ -1,18 +1,34 @@
-from django.shortcuts import render
 from django.contrib.auth import authenticate
 
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes,parser_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser
 
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RegisterSerializer
-
 from apps.accounts.bloom_filter import UsernameBloomFilter
 
-# Create your views here.
+
+
+def get_user_data(user, request):
+    profile_image = None
+
+    if user.profile_image:
+        profile_image = request.build_absolute_uri(
+            user.profile_image.url
+        )
+
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "profile_image": profile_image,
+        "is_staff": user.is_staff,
+        "is_superuser": user.is_superuser,
+    }
 
 
 @api_view(["GET"])
@@ -40,7 +56,6 @@ def check_username(request):
     })
 
 
-
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def register_user(request):
@@ -49,18 +64,14 @@ def register_user(request):
     if serializer.is_valid():
         user = serializer.save()
 
-        #add the username to the Bloom Filter after successful registration
+        # Add username to Bloom Filter after successful registration.
         bloom = UsernameBloomFilter()
         bloom.add(user.username)
 
         return Response(
             {
                 "message": "Account created successfully.",
-                "user": {
-                    "id": user.id,
-                    "username": user.username,
-                    "email": user.email,
-                },
+                "user": get_user_data(user, request),
             },
             status=status.HTTP_201_CREATED,
         )
@@ -69,7 +80,6 @@ def register_user(request):
         serializer.errors,
         status=status.HTTP_400_BAD_REQUEST,
     )
-
 
 
 @api_view(["POST"])
@@ -103,13 +113,7 @@ def login_user(request):
             "message": "Login successful.",
             "access": str(refresh.access_token),
             "refresh": str(refresh),
-            "user": {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "is_staff": user.is_staff,
-                "is_superuser": user.is_superuser,
-            },
+            "user": get_user_data(user, request),
         },
         status=status.HTTP_200_OK,
     )
@@ -119,12 +123,52 @@ def login_user(request):
 @permission_classes([IsAuthenticated])
 def current_user(request):
     return Response(
+        get_user_data(request.user, request),
+        status=status.HTTP_200_OK,
+    )
+
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def profile_image(request):
+    user = request.user
+
+    if request.method == "DELETE":
+        if user.profile_image:
+            user.profile_image.delete(save=False)
+            user.profile_image = None
+            user.save(update_fields=["profile_image"])
+
+        return Response(
+            {
+                "message": "Profile image removed.",
+                "profile_image": None,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    image = request.FILES.get("profile_image")
+
+    if not image:
+        return Response(
+            {"error": "Please select an image."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if user.profile_image:
+        user.profile_image.delete(save=False)
+
+    user.profile_image = image
+    user.save(update_fields=["profile_image"])
+
+    return Response(
         {
-            "id": request.user.id,
-            "username": request.user.username,
-            "email": request.user.email,
-            "is_staff": request.user.is_staff,
-            "is_superuser": request.user.is_superuser,
+            "message": "Profile image updated successfully.",
+            "profile_image": request.build_absolute_uri(
+                user.profile_image.url
+            ),
         },
         status=status.HTTP_200_OK,
     )

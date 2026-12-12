@@ -146,6 +146,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# media files (user-uploaded content)
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -155,6 +158,7 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
@@ -181,5 +185,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
 }
 
+# Redis configuration for caching and other purposes
+
 REDIS_HOST = "127.0.0.1"
 REDIS_PORT = 6379
+

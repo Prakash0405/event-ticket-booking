@@ -1,20 +1,33 @@
-from django.shortcuts import render
+import json
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-
-
-from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.response import Response
-
-from .models import Event
-from .serializers import EventSerializer
 from django.db.models import Q, Min, Max
 
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes, parser_classes
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from .models import Event, Artist, EventImage
+from .serializers import EventSerializer
 
 
-# Create your views here.
+def get_event_payload(request):
+    """
+    Convert ticket_types JSON strings from multipart requests
+    into Python lists. Normal JSON requests remain supported.
+    """
+    data = request.data.copy()
+
+    ticket_types = data.get("ticket_types")
+
+    if isinstance(ticket_types, str):
+        try:
+            data["ticket_types"] = json.loads(ticket_types)
+        except json.JSONDecodeError:
+            raise ValueError("Invalid ticket_types JSON data.")
+
+    return data
 
 
 @api_view(["GET"])
@@ -22,13 +35,17 @@ from django.db.models import Q, Min, Max
 def event_detail(request, event_id):
     event = get_object_or_404(Event, id=event_id)
 
-    serializer = EventSerializer(event)
+    serializer = EventSerializer(
+        event,
+        context={"request": request},
+    )
 
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
+@parser_classes([JSONParser, MultiPartParser, FormParser])
 def create_event(request):
     if not request.user.is_staff:
         return Response(
@@ -36,7 +53,18 @@ def create_event(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    serializer = EventSerializer(data=request.data)
+    try:
+        payload = get_event_payload(request)
+    except ValueError as error:
+        return Response(
+            {"error": str(error)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    serializer = EventSerializer(
+        data=payload,
+        context={"request": request},
+    )
 
     if serializer.is_valid():
         serializer.save()
@@ -54,6 +82,7 @@ def create_event(request):
 
 @api_view(["PUT", "PATCH"])
 @permission_classes([IsAuthenticated])
+@parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_event(request, event_id):
     if not request.user.is_staff:
         return Response(
@@ -63,16 +92,28 @@ def update_event(request, event_id):
 
     event = get_object_or_404(Event, id=event_id)
 
+    try:
+        payload = get_event_payload(request)
+    except ValueError as error:
+        return Response(
+            {"error": str(error)},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     serializer = EventSerializer(
         event,
-        data=request.data,
+        data=payload,
         partial=request.method == "PATCH",
+        context={"request": request},
     )
 
     if serializer.is_valid():
         serializer.save()
 
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK,
+        )
 
     return Response(
         serializer.errors,
@@ -95,29 +136,26 @@ def delete_event(request, event_id):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# List, search, filter and sort upcoming events
+# List, search, filter and sort upcoming events.
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def event_list(request):
     events = Event.objects.filter(date__gte=timezone.now())
 
-   
     search = request.query_params.get("search")
 
     if search:
         events = events.filter(
-            Q(name__icontains=search) |
-            Q(venue__icontains=search) |
-            Q(category__icontains=search)
+            Q(name__icontains=search)
+            | Q(venue__icontains=search)
+            | Q(category__icontains=search)
         )
 
-   
     event_date = request.query_params.get("date")
 
     if event_date:
         events = events.filter(date__date=event_date)
 
-  
     min_price = request.query_params.get("min_price")
 
     if min_price:
@@ -125,7 +163,6 @@ def event_list(request):
             ticket_types__price__gte=min_price
         )
 
-   
     max_price = request.query_params.get("max_price")
 
     if max_price:
@@ -133,9 +170,7 @@ def event_list(request):
             ticket_types__price__lte=max_price
         )
 
-    # Remove duplicate events caused by database joins
     events = events.distinct()
-
 
     sort_by = request.query_params.get("sort_by")
 
@@ -152,10 +187,130 @@ def event_list(request):
     else:
         events = events.order_by("date")
 
-    serializer = EventSerializer(events, many=True)
+    serializer = EventSerializer(
+        events,
+        many=True,
+        context={"request": request},
+    )
 
     return Response(
         serializer.data,
-        status=status.HTTP_200_OK
+        status=status.HTTP_200_OK,
     )
 
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def add_artist(request, event_id):
+    if not request.user.is_staff:
+        return Response(
+            {"error": "Admin access required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    event = get_object_or_404(Event, id=event_id)
+
+    name = request.data.get("name", "").strip()
+
+    if not name:
+        return Response(
+            {"name": "Artist name is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    artist = Artist.objects.create(
+        event=event,
+        name=name,
+        image=request.FILES.get("image"),
+    )
+
+    return Response(
+        {
+            "id": artist.id,
+            "name": artist.name,
+            "image": (
+                request.build_absolute_uri(artist.image.url)
+                if artist.image else None
+            ),
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_artist(request, event_id, artist_id):
+    if not request.user.is_staff:
+        return Response(
+            {"error": "Admin access required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    artist = get_object_or_404(
+        Artist,
+        id=artist_id,
+        event_id=event_id,
+    )
+
+    artist.delete()
+
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+@parser_classes([MultiPartParser, FormParser])
+def add_gallery_image(request, event_id):
+    if not request.user.is_staff:
+        return Response(
+            {"error": "Admin access required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    event = get_object_or_404(Event, id=event_id)
+
+    image = request.FILES.get("image")
+
+    if not image:
+        return Response(
+            {"image": "Gallery image is required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    gallery_image = EventImage.objects.create(
+        event=event,
+        image=image,
+        caption=request.data.get("caption", ""),
+    )
+
+    return Response(
+        {
+            "id": gallery_image.id,
+            "image": request.build_absolute_uri(
+                gallery_image.image.url
+            ),
+            "caption": gallery_image.caption,
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_gallery_image(request, event_id, image_id):
+    if not request.user.is_staff:
+        return Response(
+            {"error": "Admin access required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    gallery_image = get_object_or_404(
+        EventImage,
+        id=image_id,
+        event_id=event_id,
+    )
+
+    gallery_image.delete()
+
+    return Response(status=status.HTTP_204_NO_CONTENT)

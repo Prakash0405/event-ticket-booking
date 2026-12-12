@@ -5,14 +5,18 @@ User = get_user_model()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(
-        write_only=True,
-        min_length=8
-    )
+    password = serializers.CharField(write_only=True,min_length=8)
+    profile_image = serializers.ImageField(required=False,allow_null=True)
 
     class Meta:
         model = User
-        fields = ["id","username","email","password",]
+        fields = [
+            "id",
+            "username",
+            "email",
+            "password",
+            "profile_image",
+        ]
 
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)

@@ -1,8 +1,7 @@
 from django.db import transaction
 from django.db.models import Sum
 from rest_framework import serializers
-
-from .models import Event, TicketType
+from .models import Event, TicketType, Artist, EventImage
 
 
 class TicketTypeSerializer(serializers.ModelSerializer):
@@ -42,9 +41,40 @@ class TicketTypeSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ArtistSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(read_only=True,use_url=True)
+    class Meta:
+        model = Artist
+        fields = [
+            "id",
+            "name",
+            "image",
+        ]
+
+
+class EventImageSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(read_only=True,use_url=True)
+
+    class Meta:
+        model = EventImage
+        fields = [
+            "id",
+            "image",
+            "caption",
+        ]
+
+
 class EventSerializer(serializers.ModelSerializer):
 
     ticket_types = TicketTypeSerializer(many=True)
+
+    poster_image = serializers.ImageField(required=False,allow_null=True)
+
+    banner_image = serializers.ImageField(required=False,allow_null=True)
+
+    artists = ArtistSerializer(many=True, read_only=True)
+
+    gallery_images = EventImageSerializer(many=True,read_only=True)
 
     class Meta:
         model = Event
@@ -55,6 +85,10 @@ class EventSerializer(serializers.ModelSerializer):
             "category",
             "description",
             "date",
+            "poster_image",
+            "banner_image",
+            "artists",
+            "gallery_images",
             "ticket_types",
             "created_at",
             "updated_at",
@@ -94,10 +128,7 @@ class EventSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        ticket_types_data = validated_data.pop(
-            "ticket_types",
-            None
-        )
+        ticket_types_data = validated_data.pop("ticket_types",None)
 
         instance = Event.objects.select_for_update().get(
             pk=instance.pk
@@ -110,7 +141,7 @@ class EventSerializer(serializers.ModelSerializer):
             )
         }
 
-        # Update event fields.
+        # Update event fields, including poster and banner images.
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
