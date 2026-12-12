@@ -1,4 +1,5 @@
 import json
+
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q, Min, Max
@@ -6,8 +7,9 @@ from django.db.models import Q, Min, Max
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
+
 from .models import Event, Artist, EventImage
 from .serializers import EventSerializer
 
@@ -30,19 +32,18 @@ def get_event_payload(request):
     return data
 
 
+# PUBLIC EVENT DETAIL
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def event_detail(request, event_id):
-    event = get_object_or_404(Event, id=event_id)
 
-    # Only admins can view draft and cancelled events.
-    if event.status != "PUBLISHED" and not (
-        request.user.is_authenticated and request.user.is_staff
-    ):
-        return Response(
-            {"error": "Event not found."},
-            status=status.HTTP_404_NOT_FOUND,
-        )
+    # Public users, including admins browsing the website,
+    # can only view published events.
+    event = get_object_or_404(
+        Event,
+        id=event_id,
+        status="PUBLISHED"
+    )
 
     serializer = EventSerializer(
         event,
@@ -57,15 +58,9 @@ def event_detail(request, event_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def create_event(request):
-
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
 
     try:
         payload = get_event_payload(request)
@@ -96,15 +91,9 @@ def create_event(request):
 
 
 @api_view(["PUT", "PATCH"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_event(request, event_id):
-
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
 
     event = get_object_or_404(Event, id=event_id)
 
@@ -139,17 +128,10 @@ def update_event(request, event_id):
 
 
 @api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 def delete_event(request, event_id):
 
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-
     event = get_object_or_404(Event, id=event_id)
-
     event.delete()
 
     return Response(
@@ -159,14 +141,8 @@ def delete_event(request, event_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 def cancel_event(request, event_id):
-
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
 
     event = get_object_or_404(Event, id=event_id)
 
@@ -190,16 +166,11 @@ def cancel_event(request, event_id):
 @permission_classes([AllowAny])
 def event_list(request):
 
-    # Customers see only upcoming published events.
-    # Admins can also see drafts and cancelled events.
+    # Everyone sees only upcoming published events.
     events = Event.objects.filter(
+        status="PUBLISHED",
         date__gte=timezone.now()
     )
-
-    if not (
-        request.user.is_authenticated and request.user.is_staff
-    ):
-        events = events.filter(status="PUBLISHED")
 
     search = request.query_params.get("search")
 
@@ -265,16 +236,11 @@ def event_list(request):
     )
 
 
+
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 @parser_classes([MultiPartParser, FormParser])
 def add_artist(request, event_id):
-
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
 
     event = get_object_or_404(Event, id=event_id)
 
@@ -305,15 +271,10 @@ def add_artist(request, event_id):
     )
 
 
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_artist(request, event_id, artist_id):
 
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+@api_view(["DELETE"])
+@permission_classes([IsAdminUser])
+def delete_artist(request, event_id, artist_id):
 
     artist = get_object_or_404(
         Artist,
@@ -330,15 +291,9 @@ def delete_artist(request, event_id, artist_id):
 
 
 @api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAdminUser])
 @parser_classes([MultiPartParser, FormParser])
 def add_gallery_image(request, event_id):
-
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
 
     event = get_object_or_404(Event, id=event_id)
 
@@ -368,15 +323,10 @@ def add_gallery_image(request, event_id):
     )
 
 
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
-def delete_gallery_image(request, event_id, image_id):
 
-    if not request.user.is_staff:
-        return Response(
-            {"error": "Admin access required."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
+@api_view(["DELETE"])
+@permission_classes([IsAdminUser])
+def delete_gallery_image(request, event_id, image_id):
 
     gallery_image = get_object_or_404(
         EventImage,
@@ -389,3 +339,31 @@ def delete_gallery_image(request, event_id, image_id):
     return Response(
         status=status.HTTP_204_NO_CONTENT,
     )
+
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_event_list(request):
+    events = Event.objects.all().order_by("-created_at")
+
+    serializer = EventSerializer(
+        events,
+        many=True,
+        context={"request": request}
+    )
+
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_event_detail(request, event_id):
+    event = get_object_or_404(Event, id=event_id)
+
+    serializer = EventSerializer(
+        event,
+        context={"request": request}
+    )
+
+    return Response(serializer.data, status=status.HTTP_200_OK)
