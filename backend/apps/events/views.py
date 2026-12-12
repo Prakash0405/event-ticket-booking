@@ -136,6 +136,7 @@ def delete_event(request, event_id):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+
 # List, search, filter and sort upcoming events.
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -151,6 +152,12 @@ def event_list(request):
             | Q(category__icontains=search)
         )
 
+    category = request.query_params.get("category")
+
+    if category:
+        events = events.filter(category__iexact=category.strip())
+
+   
     event_date = request.query_params.get("date")
 
     if event_date:
@@ -159,16 +166,13 @@ def event_list(request):
     min_price = request.query_params.get("min_price")
 
     if min_price:
-        events = events.filter(
-            ticket_types__price__gte=min_price
-        )
+        events = events.filter(ticket_types__price__gte=min_price)
 
+    
     max_price = request.query_params.get("max_price")
 
     if max_price:
-        events = events.filter(
-            ticket_types__price__lte=max_price
-        )
+        events = events.filter(ticket_types__price__lte=max_price)
 
     events = events.distinct()
 
