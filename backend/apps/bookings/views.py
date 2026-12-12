@@ -41,6 +41,13 @@ def create_booking(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        # Only published events can be booked.
+        if ticket_type.event.status != "PUBLISHED":
+            return Response(
+                {"error": "This event is not available for booking."},
+                status=status.HTTP_400_BAD_REQUEST
+        )
+
         # Check ticket availability
         if ticket_type.available_quantity < quantity:
             return Response(

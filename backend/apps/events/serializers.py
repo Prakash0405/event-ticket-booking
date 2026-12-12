@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import Sum
 from rest_framework import serializers
+
 from .models import Event, TicketType, Artist, EventImage
 
 
@@ -42,7 +43,9 @@ class TicketTypeSerializer(serializers.ModelSerializer):
 
 
 class ArtistSerializer(serializers.ModelSerializer):
-    image = serializers.ImageField(read_only=True,use_url=True)
+
+    image = serializers.ImageField(read_only=True, use_url=True)
+
     class Meta:
         model = Artist
         fields = [
@@ -53,7 +56,8 @@ class ArtistSerializer(serializers.ModelSerializer):
 
 
 class EventImageSerializer(serializers.ModelSerializer):
-    image = serializers.ImageField(read_only=True,use_url=True)
+
+    image = serializers.ImageField(read_only=True, use_url=True)
 
     class Meta:
         model = EventImage
@@ -66,15 +70,35 @@ class EventImageSerializer(serializers.ModelSerializer):
 
 class EventSerializer(serializers.ModelSerializer):
 
-    ticket_types = TicketTypeSerializer(many=True)
+    ticket_types = TicketTypeSerializer(
+        many=True,
+        required=False
+    )
 
-    poster_image = serializers.ImageField(required=False,allow_null=True)
+    poster_image = serializers.ImageField(
+        required=False,
+        allow_null=True
+    )
 
-    banner_image = serializers.ImageField(required=False,allow_null=True)
+    banner_image = serializers.ImageField(
+        required=False,
+        allow_null=True
+    )
 
     artists = ArtistSerializer(many=True, read_only=True)
 
-    gallery_images = EventImageSerializer(many=True,read_only=True)
+    gallery_images = EventImageSerializer(many=True, read_only=True)
+
+    status = serializers.ChoiceField(
+        choices=Event.STATUS_CHOICES,
+        required=False
+    )
+
+    wizard_step = serializers.IntegerField(
+        required=False,
+        min_value=0,
+        max_value=4
+    )
 
     class Meta:
         model = Event
@@ -87,12 +111,15 @@ class EventSerializer(serializers.ModelSerializer):
             "date",
             "poster_image",
             "banner_image",
+            "status",
+            "wizard_step",
             "artists",
             "gallery_images",
             "ticket_types",
             "created_at",
             "updated_at",
         ]
+
         read_only_fields = [
             "id",
             "created_at",
@@ -111,11 +138,19 @@ class EventSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
-        ticket_types_data = validated_data.pop("ticket_types")
+
+        ticket_types_data = validated_data.pop(
+            "ticket_types",
+            []
+        )
+
+        # New events are drafts unless explicitly published.
+        validated_data.setdefault("status", "DRAFT")
 
         event = Event.objects.create(**validated_data)
 
         for ticket_data in ticket_types_data:
+
             total = ticket_data["total_quantity"]
 
             TicketType.objects.create(
@@ -128,7 +163,11 @@ class EventSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
-        ticket_types_data = validated_data.pop("ticket_types",None)
+
+        ticket_types_data = validated_data.pop(
+            "ticket_types",
+            None
+        )
 
         instance = Event.objects.select_for_update().get(
             pk=instance.pk
@@ -141,29 +180,33 @@ class EventSerializer(serializers.ModelSerializer):
             )
         }
 
-        # Update event fields, including poster and banner images.
+        # Update event fields.
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
         instance.save()
 
         if ticket_types_data is not None:
+
             for ticket_data in ticket_types_data:
+
                 ticket_name = ticket_data["name"]
                 total = ticket_data["total_quantity"]
 
                 existing_ticket = existing_tickets.get(ticket_name)
 
-                # Create a new ticket type if it does not exist.
+                # Create a ticket type if it does not exist.
                 if existing_ticket is None:
+
                     TicketType.objects.create(
                         event=instance,
                         available_quantity=total,
                         **ticket_data
                     )
+
                     continue
 
-                # Calculate confirmed bookings.
+                # Count confirmed bookings.
                 booked_quantity = (
                     existing_ticket.bookings.filter(
                         status="CONFIRMED"
@@ -172,7 +215,7 @@ class EventSerializer(serializers.ModelSerializer):
                     )["total"] or 0
                 )
 
-                # Do not allow total quantity below booked quantity.
+                # Prevent reducing quantity below confirmed bookings.
                 if total < booked_quantity:
                     raise serializers.ValidationError({
                         "ticket_types": (
@@ -183,7 +226,9 @@ class EventSerializer(serializers.ModelSerializer):
                     })
 
                 existing_ticket.price = ticket_data["price"]
+
                 existing_ticket.total_quantity = total
+
                 existing_ticket.available_quantity = (
                     total - booked_quantity
                 )

@@ -35,18 +35,32 @@ def get_event_payload(request):
 def event_detail(request, event_id):
     event = get_object_or_404(Event, id=event_id)
 
+    # Only admins can view draft and cancelled events.
+    if event.status != "PUBLISHED" and not (
+        request.user.is_authenticated and request.user.is_staff
+    ):
+        return Response(
+            {"error": "Event not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
     serializer = EventSerializer(
         event,
         context={"request": request},
     )
 
-    return Response(serializer.data, status=status.HTTP_200_OK)
+    return Response(
+        serializer.data,
+        status=status.HTTP_200_OK,
+    )
+
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def create_event(request):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -80,10 +94,12 @@ def create_event(request):
     )
 
 
+
 @api_view(["PUT", "PATCH"])
 @permission_classes([IsAuthenticated])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_event(request, event_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -121,9 +137,11 @@ def update_event(request, event_id):
     )
 
 
+
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_event(request, event_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -131,17 +149,57 @@ def delete_event(request, event_id):
         )
 
     event = get_object_or_404(Event, id=event_id)
+
     event.delete()
 
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(
+        status=status.HTTP_204_NO_CONTENT,
+    )
 
 
 
-# List, search, filter and sort upcoming events.
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def cancel_event(request, event_id):
+
+    if not request.user.is_staff:
+        return Response(
+            {"error": "Admin access required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    event = get_object_or_404(Event, id=event_id)
+
+    if event.status == "CANCELLED":
+        return Response(
+            {"error": "This event is already cancelled."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    event.status = "CANCELLED"
+    event.save(update_fields=["status"])
+
+    return Response(
+        {"message": "Event cancelled successfully."},
+        status=status.HTTP_200_OK,
+    )
+
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def event_list(request):
-    events = Event.objects.filter(date__gte=timezone.now())
+
+    # Customers see only upcoming published events.
+    # Admins can also see drafts and cancelled events.
+    events = Event.objects.filter(
+        date__gte=timezone.now()
+    )
+
+    if not (
+        request.user.is_authenticated and request.user.is_staff
+    ):
+        events = events.filter(status="PUBLISHED")
 
     search = request.query_params.get("search")
 
@@ -155,9 +213,10 @@ def event_list(request):
     category = request.query_params.get("category")
 
     if category:
-        events = events.filter(category__iexact=category.strip())
+        events = events.filter(
+            category__iexact=category.strip()
+        )
 
-   
     event_date = request.query_params.get("date")
 
     if event_date:
@@ -166,13 +225,16 @@ def event_list(request):
     min_price = request.query_params.get("min_price")
 
     if min_price:
-        events = events.filter(ticket_types__price__gte=min_price)
+        events = events.filter(
+            ticket_types__price__gte=min_price
+        )
 
-    
     max_price = request.query_params.get("max_price")
 
     if max_price:
-        events = events.filter(ticket_types__price__lte=max_price)
+        events = events.filter(
+            ticket_types__price__lte=max_price
+        )
 
     events = events.distinct()
 
@@ -207,6 +269,7 @@ def event_list(request):
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def add_artist(request, event_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -245,6 +308,7 @@ def add_artist(request, event_id):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_artist(request, event_id, artist_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -259,13 +323,17 @@ def delete_artist(request, event_id, artist_id):
 
     artist.delete()
 
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(
+        status=status.HTTP_204_NO_CONTENT,
+    )
+
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 def add_gallery_image(request, event_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -303,6 +371,7 @@ def add_gallery_image(request, event_id):
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def delete_gallery_image(request, event_id, image_id):
+
     if not request.user.is_staff:
         return Response(
             {"error": "Admin access required."},
@@ -317,4 +386,6 @@ def delete_gallery_image(request, event_id, image_id):
 
     gallery_image.delete()
 
-    return Response(status=status.HTTP_204_NO_CONTENT)
+    return Response(
+        status=status.HTTP_204_NO_CONTENT,
+    )

@@ -1,4 +1,3 @@
-
 from django.urls import path
 from . import views
 
@@ -11,6 +10,7 @@ urlpatterns = [
     path("create/", views.create_event, name="event-create"),
     path("<int:event_id>/update/", views.update_event, name="event-update"),
     path("<int:event_id>/delete/", views.delete_event, name="event-delete"),
+    path("<int:event_id>/cancel/", views.cancel_event, name="event-cancel"),
 
     # Artist management
     path("<int:event_id>/artists/",views.add_artist,name="artist-add"),

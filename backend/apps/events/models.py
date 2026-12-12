@@ -11,6 +11,12 @@ class Event(models.Model):
         ("OTHER", "Other"),
     ]
 
+    STATUS_CHOICES = [
+        ("DRAFT", "Draft"),
+        ("PUBLISHED", "Published"),
+        ("CANCELLED", "Cancelled"),
+    ]
+
     name = models.CharField(max_length=200)
     venue = models.CharField(max_length=255)
     category = models.CharField(max_length=20,choices=CATEGORY_CHOICES)
@@ -18,6 +24,8 @@ class Event(models.Model):
     date = models.DateTimeField()
     poster_image = models.ImageField(upload_to="event_posters/",blank=True,null=True)
     banner_image = models.ImageField(upload_to="event_banners/",blank=True, null=True)
+    status = models.CharField(max_length=20,choices=STATUS_CHOICES,default="PUBLISHED")
+    wizard_step = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
