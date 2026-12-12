@@ -13,17 +13,26 @@ export function AuthProvider({ children }) {
     () => localStorage.getItem("accessToken") || null
   );
 
-  const login = (userData, access) => {
+  const login = (userData, access, refresh) => {
     localStorage.setItem("user", JSON.stringify(userData));
-    localStorage.setItem("accessToken", access);
+
+    if (access) {
+      localStorage.setItem("accessToken", access);
+      setAccessToken(access);
+    }
+
+    // Preserve the existing refresh token if one isn't supplied.
+    if (refresh) {
+      localStorage.setItem("refreshToken", refresh);
+    }
 
     setUser(userData);
-    setAccessToken(access);
   };
 
   const logout = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
 
     setUser(null);
     setAccessToken(null);

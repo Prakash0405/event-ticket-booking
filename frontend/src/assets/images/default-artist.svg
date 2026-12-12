@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
+  <defs>
+    <linearGradient id="artistGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#312e81" />
+    </linearGradient>
+  </defs>
+  <rect width="300" height="300" fill="url(#artistGrad)" />
+  
+  <g transform="translate(102, 102)" fill="none" stroke="#818cf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="36" y="10" width="24" height="44" rx="12" />
+    <path d="M22 42a26 26 0 0 0 52 0" />
+    <line x1="48" y1="68" x2="48" y2="86" />
+    <line x1="34" y1="86" x2="62" y2="86" />
+  </g>
+</svg>

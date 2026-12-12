@@ -30,9 +30,9 @@ function Login() {
     try {
       const response = await api.post("auth/login/", formData);
 
-      const { access, user } = response.data;
+      const { access, refresh, user } = response.data;
 
-      login(user, access);
+      login(user, access, refresh);
 
       if (user.is_staff || user.is_superuser) {
         navigate("/admin");

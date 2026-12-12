@@ -14,6 +14,7 @@ import EventDetails from "./pages/public/EventDetails";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 
+import Profile from "./pages/user/Profile";
 import MyBookings from "./pages/user/MyBookings";
 
 import Dashboard from "./pages/admin/Dashboard";
@@ -66,6 +67,17 @@ function App() {
             <ProtectedRoute>
               <UserLayout>
                 <MyBookings />
+              </UserLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <UserLayout>
+                <Profile />
               </UserLayout>
             </ProtectedRoute>
           }

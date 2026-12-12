@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../../services/api";
+import DefaultImage from "../../components/common/DefaultImage";
 
 const initialTickets = [
   { name: "REGULAR", price: "", total_quantity: "" },
@@ -28,6 +29,13 @@ function CreateEvent() {
   });
 
   const [tickets, setTickets] = useState(initialTickets);
+
+  const [poster, setPoster] = useState(null);
+  const [banner, setBanner] = useState(null);
+
+  const [posterPreview, setPosterPreview] = useState(null);
+  const [bannerPreview, setBannerPreview] = useState(null);
+
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -39,6 +47,34 @@ function CreateEvent() {
       ...previous,
       [name]: value,
     }));
+  };
+
+  const handleImageChange = (e, imageType) => {
+    const file = e.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      e.target.value = "";
+      return;
+    }
+
+    setError("");
+
+    const previewUrl = URL.createObjectURL(file);
+
+    if (imageType === "poster") {
+      if (posterPreview) URL.revokeObjectURL(posterPreview);
+
+      setPoster(file);
+      setPosterPreview(previewUrl);
+    } else {
+      if (bannerPreview) URL.revokeObjectURL(bannerPreview);
+
+      setBanner(file);
+      setBannerPreview(previewUrl);
+    }
   };
 
   const handleTicketChange = (index, field, value) => {
@@ -119,19 +155,33 @@ function CreateEvent() {
 
     if (!validateForm()) return;
 
-    const payload = {
-      name: formData.name.trim(),
-      venue: formData.venue.trim(),
-      category: formData.category,
-      description: formData.description.trim(),
-      date: new Date(formData.date).toISOString(),
-      ticket_types: tickets.map((ticket) => ({
-        name: ticket.name,
-        price: Number(ticket.price),
-        total_quantity: Number(ticket.total_quantity),
-        available_quantity: Number(ticket.total_quantity),
-      })),
-    };
+    const payload = new FormData();
+
+    payload.append("name", formData.name.trim());
+    payload.append("venue", formData.venue.trim());
+    payload.append("category", formData.category);
+    payload.append("description", formData.description.trim());
+    payload.append("date", new Date(formData.date).toISOString());
+
+    payload.append(
+      "ticket_types",
+      JSON.stringify(
+        tickets.map((ticket) => ({
+          name: ticket.name,
+          price: Number(ticket.price),
+          total_quantity: Number(ticket.total_quantity),
+          available_quantity: Number(ticket.total_quantity),
+        }))
+      )
+    );
+
+    if (poster) {
+      payload.append("poster_image", poster);
+    }
+
+    if (banner) {
+      payload.append("banner_image", banner);
+    }
 
     try {
       setLoading(true);
@@ -158,7 +208,7 @@ function CreateEvent() {
             Create Event
           </h1>
           <p className="text-gray-500 mt-2">
-            Add a new event and configure its ticket types.
+            Add a new event, upload images and configure ticket types.
           </p>
         </div>
 
@@ -177,7 +227,7 @@ function CreateEvent() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Event information */}
+        {/* Event Information */}
         <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <h2 className="text-xl font-semibold text-gray-800 mb-6">
             Event Information
@@ -194,7 +244,7 @@ function CreateEvent() {
                 value={formData.name}
                 onChange={handleEventChange}
                 placeholder="Enter event name"
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3"
               />
               {fieldErrors.name && (
                 <p className="text-red-600 text-sm mt-1">
@@ -213,7 +263,7 @@ function CreateEvent() {
                 value={formData.venue}
                 onChange={handleEventChange}
                 placeholder="Enter event venue"
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3"
               />
               {fieldErrors.venue && (
                 <p className="text-red-600 text-sm mt-1">
@@ -230,7 +280,7 @@ function CreateEvent() {
                 name="category"
                 value={formData.category}
                 onChange={handleEventChange}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-white"
               >
                 {categories.map((category) => (
                   <option key={category.value} value={category.value}>
@@ -249,7 +299,7 @@ function CreateEvent() {
                 name="date"
                 value={formData.date}
                 onChange={handleEventChange}
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3"
               />
               {fieldErrors.date && (
                 <p className="text-red-600 text-sm mt-1">
@@ -268,13 +318,88 @@ function CreateEvent() {
                 onChange={handleEventChange}
                 rows={4}
                 placeholder="Describe your event..."
-                className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full border border-gray-300 rounded-lg px-4 py-3"
               />
             </div>
           </div>
         </section>
 
-        {/* Ticket information */}
+        {/* Event Images */}
+        <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h2 className="text-xl font-semibold text-gray-800 mb-2">
+            Event Images
+          </h2>
+
+          <p className="text-sm text-gray-500 mb-6">
+            Upload a poster for event cards and a banner for the event details page.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {/* Poster */}
+            <div>
+              <h3 className="font-medium text-gray-800 mb-3">
+                Event Poster
+              </h3>
+
+              <div className="w-48 h-64 mx-auto rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                <DefaultImage
+                  src={posterPreview}
+                  type="poster"
+                  alt="Event poster preview"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              <label className="block text-sm font-medium text-gray-700 mt-4 mb-2">
+                Upload Portrait Poster
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleImageChange(e, "poster")}
+                className="w-full text-sm"
+              />
+
+              <p className="text-xs text-gray-500 mt-2">
+                Recommended ratio: 5:7 (portrait).
+              </p>
+            </div>
+
+            {/* Banner */}
+            <div>
+              <h3 className="font-medium text-gray-800 mb-3">
+                Event Banner
+              </h3>
+
+              <div className="w-full aspect-[16/9] rounded-lg overflow-hidden border border-gray-200 bg-gray-50">
+                <DefaultImage
+                  src={bannerPreview}
+                  type="banner"
+                  alt="Event banner preview"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              <label className="block text-sm font-medium text-gray-700 mt-4 mb-2">
+                Upload Landscape Banner
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleImageChange(e, "banner")}
+                className="w-full text-sm"
+              />
+
+              <p className="text-xs text-gray-500 mt-2">
+                Recommended ratio: 16:9 (landscape).
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Ticket Information */}
         <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <h2 className="text-xl font-semibold text-gray-800 mb-2">
             Ticket Configuration
@@ -310,7 +435,7 @@ function CreateEvent() {
                         handleTicketChange(index, "price", e.target.value)
                       }
                       placeholder="Enter ticket price"
-                      className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full border border-gray-300 rounded-lg px-4 py-3"
                     />
                     {fieldErrors[`ticket_${index}_price`] && (
                       <p className="text-red-600 text-sm mt-1">
@@ -336,7 +461,7 @@ function CreateEvent() {
                         )
                       }
                       placeholder="Enter ticket quantity"
-                      className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full border border-gray-300 rounded-lg px-4 py-3"
                     />
                     {fieldErrors[`ticket_${index}_quantity`] && (
                       <p className="text-red-600 text-sm mt-1">
@@ -350,6 +475,7 @@ function CreateEvent() {
           </div>
         </section>
 
+        {/* Actions */}
         <div className="flex flex-wrap justify-end gap-3">
           <Link
             to="/admin/events"
