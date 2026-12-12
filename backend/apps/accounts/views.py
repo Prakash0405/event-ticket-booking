@@ -71,6 +71,7 @@ def register_user(request):
     )
 
 
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def login_user(request):
@@ -106,6 +107,8 @@ def login_user(request):
                 "id": user.id,
                 "username": user.username,
                 "email": user.email,
+                "is_staff": user.is_staff,
+                "is_superuser": user.is_superuser,
             },
         },
         status=status.HTTP_200_OK,
@@ -120,6 +123,8 @@ def current_user(request):
             "id": request.user.id,
             "username": request.user.username,
             "email": request.user.email,
+            "is_staff": request.user.is_staff,
+            "is_superuser": request.user.is_superuser,
         },
         status=status.HTTP_200_OK,
     )
