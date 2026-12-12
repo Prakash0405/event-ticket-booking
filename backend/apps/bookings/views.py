@@ -5,12 +5,12 @@ from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework.response import Response
 
 from apps.events.models import TicketType
 from .models import Booking
-from .serializers import BookingSerializer
+from .serializers import BookingSerializer, AdminBookingSerializer
 
 # Create your views here.
 
@@ -126,3 +126,18 @@ def cancel_booking(request, booking_id):
         booking.save(update_fields=["status"])
 
     return Response({"message": "Booking cancelled successfully."},status=status.HTTP_200_OK)
+
+
+@api_view(["GET"])
+@permission_classes([IsAdminUser])
+def admin_bookings(request):
+
+    bookings = Booking.objects.select_related(
+        "user",
+        "ticket_type",
+        "ticket_type__event"
+    ).order_by("-booked_at")
+
+    serializer = AdminBookingSerializer(bookings, many=True)
+
+    return Response(serializer.data, status=status.HTTP_200_OK)

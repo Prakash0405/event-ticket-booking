@@ -1,7 +1,8 @@
-from rest_framework import serializers
-from .models import Event, TicketType
-
 from django.db import transaction
+from django.db.models import Sum
+from rest_framework import serializers
+
+from .models import Event, TicketType
 
 
 class TicketTypeSerializer(serializers.ModelSerializer):
@@ -15,37 +16,28 @@ class TicketTypeSerializer(serializers.ModelSerializer):
             "total_quantity",
             "available_quantity",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "available_quantity"]
 
     def validate(self, attrs):
-        total = attrs.get("total_quantity",
-            getattr(self.instance, "total_quantity", None)
-        )
-
-        available = attrs.get(
-            "available_quantity",
-            getattr(self.instance, "available_quantity", None)
-        )
-
         price = attrs.get(
             "price",
             getattr(self.instance, "price", None)
         )
 
+        total = attrs.get(
+            "total_quantity",
+            getattr(self.instance, "total_quantity", None)
+        )
+
         if price is not None and price <= 0:
-            raise serializers.ValidationError(
-                {"price": "Ticket price must be greater than zero."}
-            )
+            raise serializers.ValidationError({
+                "price": "Ticket price must be greater than zero."
+            })
 
         if total is not None and total <= 0:
-            raise serializers.ValidationError(
-                {"total_quantity": "Total quantity must be greater than zero."}
-            )
-
-        if total is not None and available is not None and available > total:
-            raise serializers.ValidationError(
-                {"available_quantity": "Available quantity cannot exceed total quantity."}
-            )
+            raise serializers.ValidationError({
+                "total_quantity": "Total quantity must be greater than zero."
+            })
 
         return attrs
 
@@ -73,39 +65,98 @@ class EventSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def validate_ticket_types(self, value):
+        names = [ticket.get("name") for ticket in value]
+
+        if len(names) != len(set(names)):
+            raise serializers.ValidationError(
+                "Duplicate ticket types are not allowed."
+            )
+
+        return value
+
+    @transaction.atomic
     def create(self, validated_data):
         ticket_types_data = validated_data.pop("ticket_types")
 
         event = Event.objects.create(**validated_data)
 
         for ticket_data in ticket_types_data:
-            TicketType.objects.create(event=event,**ticket_data)
+            total = ticket_data["total_quantity"]
+
+            TicketType.objects.create(
+                event=event,
+                available_quantity=total,
+                **ticket_data
+            )
 
         return event
 
     @transaction.atomic
     def update(self, instance, validated_data):
-
         ticket_types_data = validated_data.pop(
             "ticket_types",
             None
         )
 
-        # Update event fields
+        instance = Event.objects.select_for_update().get(
+            pk=instance.pk
+        )
+
+        existing_tickets = {
+            ticket.name: ticket
+            for ticket in TicketType.objects.select_for_update().filter(
+                event=instance
+            )
+        }
+
+        # Update event fields.
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
 
         instance.save()
 
-        # Replace ticket types only when provided
         if ticket_types_data is not None:
-
-            instance.ticket_types.all().delete()
-
             for ticket_data in ticket_types_data:
-                TicketType.objects.create(
-                    event=instance,
-                    **ticket_data
+                ticket_name = ticket_data["name"]
+                total = ticket_data["total_quantity"]
+
+                existing_ticket = existing_tickets.get(ticket_name)
+
+                # Create a new ticket type if it does not exist.
+                if existing_ticket is None:
+                    TicketType.objects.create(
+                        event=instance,
+                        available_quantity=total,
+                        **ticket_data
+                    )
+                    continue
+
+                # Calculate confirmed bookings.
+                booked_quantity = (
+                    existing_ticket.bookings.filter(
+                        status="CONFIRMED"
+                    ).aggregate(
+                        total=Sum("quantity")
+                    )["total"] or 0
                 )
+
+                # Do not allow total quantity below booked quantity.
+                if total < booked_quantity:
+                    raise serializers.ValidationError({
+                        "ticket_types": (
+                            f"{ticket_name}: Total quantity cannot be "
+                            f"less than {booked_quantity} confirmed "
+                            "booked tickets."
+                        )
+                    })
+
+                existing_ticket.price = ticket_data["price"]
+                existing_ticket.total_quantity = total
+                existing_ticket.available_quantity = (
+                    total - booked_quantity
+                )
+
+                existing_ticket.save()
 
         return instance
