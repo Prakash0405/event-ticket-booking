@@ -109,7 +109,7 @@ function CreateEvent() {
       try {
         setError("");
 
-        const response = await api.get(`events/${draftId}/`);
+        const response = await api.get(`events/admin/${draftId}/`);
         const event = response.data;
 
         if (event.status !== "DRAFT") {

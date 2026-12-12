@@ -30,10 +30,8 @@ function AdminLayout({ children }) {
     if (item.path === "/admin/events") {
       return (
         pathname === "/admin/events" ||
-        (
-          pathname.startsWith("/admin/events/") &&
-          pathname !== "/admin/events/create"
-        )
+        (pathname.startsWith("/admin/events/") &&
+          pathname !== "/admin/events/create")
       );
     }
 
@@ -45,10 +43,17 @@ function AdminLayout({ children }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-slate-100">
 
       {/* Sidebar */}
-      <aside className="w-full md:w-[260px] md:min-w-[260px] bg-white border-r border-gray-200 flex flex-col">
+      <aside className="
+        w-full bg-white border-b border-gray-200
+        flex flex-col
+        md:fixed md:inset-y-0 md:left-0
+        md:w-[260px] md:border-b-0 md:border-r
+        md:h-screen md:overflow-y-auto
+        md:z-40
+      ">
 
         {/* Logo and User */}
         <div className="p-5 border-b border-gray-200">
@@ -105,7 +110,11 @@ function AdminLayout({ children }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-x-auto">
+      <main className="
+        min-w-0
+        md:ml-[260px]
+        overflow-x-auto
+      ">
         {children}
       </main>
 

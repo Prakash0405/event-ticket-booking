@@ -15,7 +15,7 @@ function AdminEventDetails() {
 
     const fetchEvent = async () => {
       try {
-        const response = await api.get(`events/${id}/`, {
+        const response = await api.get(`events/admin/${id}/`, {
           signal: controller.signal,
         });
 

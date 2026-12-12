@@ -21,8 +21,8 @@ function Events() {
       try {
         setError("");
 
-        const response = await api.get("events/", {
-          signal: controller.signal,
+        const response = await api.get("events/admin/", {
+            signal: controller.signal,
         });
 
         const data = response.data;
