@@ -1,5 +1,15 @@
-
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowRight,
+  Camera,
+  CheckCircle2,
+  Mail,
+  Save,
+  Trash2,
+  User,
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import AccountSidebar from "../../components/user/AccountSidebar";
 import DefaultImage from "../../components/common/DefaultImage";
@@ -94,13 +104,22 @@ function Profile() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10">
-      <div className="grid grid-cols-1 md:grid-cols-[340px_1fr] gap-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-6">
         <AccountSidebar />
 
-        <main className="bg-white border border-gray-200 rounded-xl p-6 md:p-10">
-          <div className="flex flex-col sm:flex-row items-center gap-6 mb-10">
-            <div className="w-36 h-36 rounded-full overflow-hidden border-2 border-gray-200">
+        <main className="bg-white border border-slate-200/90 rounded-2xl p-6 md:p-8 shadow-xs">
+          <div className="pb-6 mb-8 border-b border-slate-100">
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              Profile Settings
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Manage your Eventify profile picture and account information.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
+            <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden ring-4 ring-slate-100 border border-slate-200 shrink-0">
               <DefaultImage
                 src={preview || user?.profile_image}
                 type="avatar"
@@ -110,10 +129,10 @@ function Profile() {
             </div>
 
             <div className="text-center sm:text-left">
-              <h2 className="text-3xl font-bold text-gray-900">
+              <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
                 {user?.username || "Guest"}
               </h2>
-              <p className="text-gray-500 mt-2">Eventify Member</p>
+              <p className="text-sm text-slate-500 mt-0.5">Eventify Member</p>
 
               <input
                 ref={fileInputRef}
@@ -123,23 +142,25 @@ function Profile() {
                 onChange={handleFileChange}
               />
 
-              <div className="flex flex-wrap justify-center sm:justify-start gap-3 mt-4">
+              <div className="flex flex-wrap justify-center sm:justify-start gap-2.5 mt-4">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={loading}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors shadow-2xs disabled:opacity-50"
                 >
-                  Choose Image
+                  <Camera className="h-4 w-4" />
+                  <span>Choose Image</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleUpload}
                   disabled={!selectedFile || loading}
-                  className="px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-black disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-xl hover:bg-slate-800 transition-colors disabled:opacity-50"
                 >
-                  {loading ? "Please wait..." : "Save Image"}
+                  <Save className="h-4 w-4" />
+                  <span>{loading ? "Please wait..." : "Save Image"}</span>
                 </button>
 
                 {user?.profile_image && (
@@ -147,9 +168,10 @@ function Profile() {
                     type="button"
                     onClick={handleRemove}
                     disabled={loading}
-                    className="px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 border border-red-200 bg-white text-red-600 text-sm font-medium rounded-xl hover:bg-red-50 transition-colors disabled:opacity-50"
                   >
-                    Remove Image
+                    <Trash2 className="h-4 w-4" />
+                    <span>Remove Image</span>
                   </button>
                 )}
               </div>
@@ -157,49 +179,63 @@ function Profile() {
           </div>
 
           {message && (
-            <p className="mb-5 text-green-600">{message}</p>
+            <div className="mb-6 bg-emerald-50 border border-emerald-200 text-emerald-700 p-3.5 rounded-xl text-sm flex items-center gap-2.5">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{message}</span>
+            </div>
           )}
 
           {error && (
-            <p className="mb-5 text-red-600">{error}</p>
+            <div className="mb-6 bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-xl text-sm flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
           )}
 
-          <h3 className="text-2xl font-semibold mb-6">
+          <h3 className="text-lg font-semibold text-slate-900 mb-4 tracking-tight">
             Account Details
           </h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="block text-gray-600 mb-2">Username</label>
-              <div className="border border-gray-200 rounded-lg px-4 py-4 bg-gray-50">
-                {user?.username || "Not available"}
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                Username
+              </label>
+              <div className="flex items-center gap-3 border border-slate-200 rounded-xl px-4 py-3.5 bg-slate-50/70 text-sm font-medium text-slate-800">
+                <User className="h-4 w-4 text-slate-400 shrink-0" />
+                <span>{user?.username || "Not available"}</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-gray-600 mb-2">Email Address</label>
-              <div className="border border-gray-200 rounded-lg px-4 py-4 bg-gray-50">
-                {user?.email || "Not available"}
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                Email Address
+              </label>
+              <div className="flex items-center gap-3 border border-slate-200 rounded-xl px-4 py-3.5 bg-slate-50/70 text-sm font-medium text-slate-800">
+                <Mail className="h-4 w-4 text-slate-400 shrink-0" />
+                <span>{user?.email || "Not available"}</span>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 p-5 bg-purple-50 rounded-lg">
-            <h3 className="font-semibold text-purple-800">
-              Your Eventify Account
-            </h3>
+          <div className="mt-8 p-5 bg-indigo-50/70 border border-indigo-100 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h3 className="font-semibold text-indigo-950 text-sm">
+                Your Eventify Account
+              </h3>
+              <p className="text-xs sm:text-sm text-indigo-700/80 mt-1">
+                Explore events, book tickets and manage your bookings from your
+                account.
+              </p>
+            </div>
 
-            <p className="text-sm text-purple-700 mt-2">
-              Explore events, book tickets and manage your bookings from your
-              account.
-            </p>
-
-            <a
-              href="/events"
-              className="inline-block mt-4 text-purple-700 font-semibold hover:underline"
+            <Link
+              to="/events"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:text-indigo-800 shrink-0"
             >
-              Explore Events →
-            </a>
+              <span>Explore Events</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </main>
       </div>

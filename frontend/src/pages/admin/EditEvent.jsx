@@ -1,7 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ImagePlus,
+  Plus,
+  Ticket,
+  Trash2,
+  Upload,
+  Users,
+} from "lucide-react";
 import api from "../../services/api";
 import DefaultImage from "../../components/common/DefaultImage";
+import WizardStepper from "../../components/admin/WizardStepper";
+import Badge from "../../components/ui/Badge";
+import { Skeleton } from "../../components/ui/Skeleton";
 
 const initialTickets = [
   { name: "REGULAR", price: "", total_quantity: "" },
@@ -20,7 +35,7 @@ const categories = [
 const steps = ["Event Details", "Artists", "Gallery", "Tickets", "Review"];
 
 const inputClass =
-  "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+  "w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all";
 
 function toDateInput(value) {
   if (!value) return "";
@@ -595,22 +610,25 @@ function EditEvent() {
 
   if (initialLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6 text-gray-600">
-        Loading event...
+      <div className="min-h-screen bg-slate-50 p-6 md:p-8 max-w-5xl mx-auto space-y-6">
+        <Skeleton className="h-9 w-52" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
       </div>
     );
   }
 
   if (error && !formData.name) {
     return (
-      <div className="min-h-screen bg-gray-50 p-6">
-        <div className="mx-auto max-w-5xl rounded-xl border border-red-200 bg-white p-6">
+      <div className="min-h-screen bg-slate-50 p-6">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-red-200 bg-white p-6">
           <p className="text-sm text-red-700">{error}</p>
           <Link
             to="/admin/events"
-            className="mt-4 inline-block rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
           >
-            Back to Events
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Events</span>
           </Link>
         </div>
       </div>
@@ -618,105 +636,67 @@ function EditEvent() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-7">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="mx-auto max-w-5xl">
-
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
               Edit Event
             </h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-slate-500">
               Update your event using the steps below.
             </p>
           </div>
 
           <Link
             to="/admin/events"
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs"
           >
-            ← Back to Events
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Events</span>
           </Link>
         </div>
 
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-medium text-gray-500">
-            Event ID: #{id}
-          </p>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-bold ${
+          <Badge variant="default">Event ID: #{id}</Badge>
+          <Badge
+            variant={
               eventStatus === "PUBLISHED"
-                ? "bg-green-100 text-green-700"
+                ? "success"
                 : eventStatus === "CANCELLED"
-                  ? "bg-red-100 text-red-700"
-                  : "bg-amber-100 text-amber-700"
-            }`}
+                  ? "danger"
+                  : "warning"
+            }
           >
             {eventStatus}
-          </span>
+          </Badge>
         </div>
 
         {/* Step progress */}
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-gray-700">
-              Step {currentStep + 1} of 5
-            </p>
-            <p className="text-sm font-medium text-blue-700">
-              {steps[currentStep]}
-            </p>
-          </div>
-
-          <div className="mb-4 flex gap-1.5">
-            {steps.map((step, index) => (
-              <div
-                key={step}
-                className={`h-2 flex-1 rounded-full ${
-                  index <= currentStep ? "bg-blue-700" : "bg-gray-200"
-                }`}
-              />
-            ))}
-          </div>
-
-          <div className="hidden grid-cols-5 gap-2 md:grid">
-            {steps.map((step, index) => (
-              <div
-                key={step}
-                className={`text-center text-xs font-semibold ${
-                  index === currentStep
-                    ? "text-blue-700"
-                    : index < currentStep
-                      ? "text-green-700"
-                      : "text-gray-400"
-                }`}
-              >
-                {index + 1}. {step}
-              </div>
-            ))}
-          </div>
-        </div>
+        <WizardStepper steps={steps} currentStep={currentStep} />
 
         {error && (
-          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-            {error}
+          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700 flex items-center gap-2.5">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
         {/* STEP 1: EVENT DETAILS */}
         {currentStep === 0 && (
-          <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-800">
+          <section className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs md:p-8">
+            <div className="border-b border-slate-100 pb-4">
+              <h2 className="text-lg font-bold text-slate-900">
                 Event Details
               </h2>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-slate-500">
                 Update the basic information and main event images.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Event Name *
                 </label>
                 <input
@@ -727,14 +707,14 @@ function EditEvent() {
                   className={inputClass}
                 />
                 {fieldErrors.name && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1.5 text-xs text-red-600">
                     {fieldErrors.name}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Venue *
                 </label>
                 <input
@@ -745,14 +725,14 @@ function EditEvent() {
                   className={inputClass}
                 />
                 {fieldErrors.venue && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1.5 text-xs text-red-600">
                     {fieldErrors.venue}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Category *
                 </label>
                 <select
@@ -770,7 +750,7 @@ function EditEvent() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Event Date and Time *
                 </label>
                 <input
@@ -781,14 +761,14 @@ function EditEvent() {
                   className={inputClass}
                 />
                 {fieldErrors.date && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1.5 text-xs text-red-600">
                     {fieldErrors.date}
                   </p>
                 )}
               </div>
 
               <div className="md:col-span-2">
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Description
                 </label>
                 <textarea
@@ -802,12 +782,12 @@ function EditEvent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-7 border-t border-gray-100 pt-5 md:grid-cols-2">
-              <div>
-                <h3 className="mb-3 text-sm font-bold text-gray-700">
+            <div className="grid grid-cols-1 gap-6 border-t border-slate-100 pt-6 md:grid-cols-2">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <h3 className="mb-3 text-sm font-semibold text-slate-800">
                   Event Poster
                 </h3>
-                <div className="mx-auto h-56 w-40 overflow-hidden rounded-lg border bg-gray-50">
+                <div className="mx-auto h-56 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
                   <DefaultImage
                     src={posterPreview}
                     type="poster"
@@ -815,19 +795,23 @@ function EditEvent() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleMainImage(e, "poster")}
-                  className="mt-4 w-full text-sm text-gray-600"
-                />
+                <label className="mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
+                  <Upload className="h-4 w-4" />
+                  <span>Replace Poster Image</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleMainImage(e, "poster")}
+                    className="hidden"
+                  />
+                </label>
               </div>
 
-              <div>
-                <h3 className="mb-3 text-sm font-bold text-gray-700">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                <h3 className="mb-3 text-sm font-semibold text-slate-800">
                   Event Banner
                 </h3>
-                <div className="aspect-video w-full overflow-hidden rounded-lg border bg-gray-50">
+                <div className="aspect-video w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
                   <DefaultImage
                     src={bannerPreview}
                     type="banner"
@@ -835,12 +819,16 @@ function EditEvent() {
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleMainImage(e, "banner")}
-                  className="mt-4 w-full text-sm text-gray-600"
-                />
+                <label className="mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-2.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
+                  <Upload className="h-4 w-4" />
+                  <span>Replace Banner Image</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleMainImage(e, "banner")}
+                    className="hidden"
+                  />
+                </label>
               </div>
             </div>
           </section>
@@ -848,18 +836,21 @@ function EditEvent() {
 
         {/* STEP 2: ARTISTS */}
         {currentStep === 1 && (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="mb-5 border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-800">Artists</h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Add or remove performers participating in this event.
-                This step is optional.
-              </p>
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs md:p-8">
+            <div className="mb-6 border-b border-slate-100 pb-4 flex items-center gap-2.5">
+              <Users className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Artists</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Add or remove performers participating in this event. This
+                  step is optional.
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 rounded-lg bg-gray-50 p-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 md:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Artist Name
                 </label>
                 <input
@@ -871,14 +862,14 @@ function EditEvent() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                   Artist Image
                 </label>
                 <input
                   type="file"
                   accept="image/*"
                   onChange={handleArtistImage}
-                  className="w-full text-sm text-gray-600"
+                  className="w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
                 />
               </div>
 
@@ -887,9 +878,9 @@ function EditEvent() {
                   <img
                     src={artistPreview}
                     alt="Artist preview"
-                    className="h-16 w-16 rounded-lg object-cover"
+                    className="h-14 w-14 rounded-xl object-cover ring-2 ring-white shadow-xs"
                   />
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-slate-500">
                     Artist image preview
                   </span>
                 </div>
@@ -899,43 +890,44 @@ function EditEvent() {
                 <button
                   type="button"
                   onClick={addArtist}
-                  className="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 transition-colors shadow-2xs"
                 >
-                  + Add Artist
+                  <Plus className="h-4 w-4" />
+                  <span>Add Artist</span>
                 </button>
               </div>
             </div>
 
-            <div className="mt-5">
-              <h3 className="mb-3 text-sm font-bold text-gray-700">
+            <div className="mt-6">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">
                 Added Artists ({artists.length})
               </h3>
 
               {artists.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+                <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
                   No artists added. You can skip this step.
                 </p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {artists.map((artist) => (
                     <div
                       key={artist.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 p-3"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         {artist.preview ? (
                           <img
                             src={artist.preview}
                             alt={artist.name}
-                            className="h-14 w-14 rounded-lg object-cover"
+                            className="h-12 w-12 rounded-xl object-cover border border-slate-200"
                           />
                         ) : (
-                          <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-gray-100 text-xl font-bold text-gray-500">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-base font-bold text-indigo-600">
                             {artist.name.charAt(0).toUpperCase()}
                           </div>
                         )}
 
-                        <p className="truncate text-sm font-semibold text-gray-800">
+                        <p className="truncate text-sm font-semibold text-slate-900">
                           {artist.name}
                         </p>
                       </div>
@@ -943,9 +935,10 @@ function EditEvent() {
                       <button
                         type="button"
                         onClick={() => removeArtist(artist)}
-                        className="shrink-0 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        className="inline-flex items-center gap-1 shrink-0 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors"
                       >
-                        Remove
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Remove</span>
                       </button>
                     </div>
                   ))}
@@ -957,55 +950,59 @@ function EditEvent() {
 
         {/* STEP 3: GALLERY */}
         {currentStep === 2 && (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="mb-5 border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-800">
-                Event Gallery
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Add or remove photos showcasing your event.
-                This step is optional.
-              </p>
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs md:p-8">
+            <div className="mb-6 border-b border-slate-100 pb-4 flex items-center gap-2.5">
+              <ImagePlus className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Event Gallery
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Add or remove photos showcasing your event. This step is
+                  optional.
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
-              <p className="mb-3 text-sm font-semibold text-gray-700">
-                Select Gallery Images
+            <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition-colors">
+              <Upload className="h-8 w-8 text-slate-400 mx-auto mb-3" />
+              <p className="text-sm font-semibold text-slate-800">
+                Click to select gallery images
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                You can select multiple images at once.
               </p>
               <input
                 type="file"
                 accept="image/*"
                 multiple
                 onChange={addGalleryImages}
-                className="mx-auto block w-full max-w-sm text-sm text-gray-600"
+                className="hidden"
               />
-              <p className="mt-2 text-xs text-gray-400">
-                You can select multiple images at once.
-              </p>
-            </div>
+            </label>
 
-            <div className="mt-5">
-              <h3 className="mb-3 text-sm font-bold text-gray-700">
+            <div className="mt-6">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">
                 Gallery Images ({gallery.length})
               </h3>
 
               {gallery.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
+                <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
                   No gallery images added. You can skip this step.
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {gallery.map((item) => (
                     <div
                       key={item.id}
-                      className="overflow-hidden rounded-lg border border-gray-200"
+                      className="overflow-hidden rounded-xl border border-slate-200 bg-white"
                     >
                       <img
                         src={item.preview}
                         alt="Gallery preview"
                         className="h-36 w-full object-cover"
                       />
-                      <div className="space-y-2 p-3">
+                      <div className="space-y-2.5 p-3">
                         <input
                           value={item.caption}
                           onChange={(e) =>
@@ -1017,9 +1014,10 @@ function EditEvent() {
                         <button
                           type="button"
                           onClick={() => removeGalleryImage(item)}
-                          className="w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-100 transition-colors"
                         >
-                          Remove Image
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove Image</span>
                         </button>
                       </div>
                     </div>
@@ -1032,31 +1030,38 @@ function EditEvent() {
 
         {/* STEP 4: TICKETS */}
         {currentStep === 3 && (
-          <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="mb-5 border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-800">
-                Ticket Configuration
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Update the price and total quantity for each ticket type.
-              </p>
+          <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs md:p-8">
+            <div className="mb-6 border-b border-slate-100 pb-4 flex items-center gap-2.5">
+              <Ticket className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Ticket Configuration
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Update the price and total quantity for each ticket type.
+                </p>
+              </div>
             </div>
 
             <div className="space-y-4">
               {tickets.map((ticket, index) => (
                 <div
                   key={ticket.name}
-                  className="rounded-lg border border-gray-200 p-4"
+                  className="rounded-xl border border-slate-200 bg-slate-50/40 p-5"
                 >
-                  <h3 className="mb-3 text-sm font-bold text-gray-800">
-                    {ticket.name.charAt(0) +
-                      ticket.name.slice(1).toLowerCase()} Tickets
-                  </h3>
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {ticket.name.charAt(0) +
+                        ticket.name.slice(1).toLowerCase()}{" "}
+                      Tickets
+                    </h3>
+                    <Badge variant="primary">{ticket.name}</Badge>
+                  </div>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">
-                        Ticket Price *
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                        Ticket Price (₹) *
                       </label>
                       <input
                         type="number"
@@ -1070,14 +1075,14 @@ function EditEvent() {
                         className={inputClass}
                       />
                       {fieldErrors[`ticket_${index}_price`] && (
-                        <p className="mt-1 text-xs text-red-600">
+                        <p className="mt-1.5 text-xs text-red-600">
                           {fieldErrors[`ticket_${index}_price`]}
                         </p>
                       )}
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">
                         Total Quantity *
                       </label>
                       <input
@@ -1096,7 +1101,7 @@ function EditEvent() {
                         className={inputClass}
                       />
                       {fieldErrors[`ticket_${index}_quantity`] && (
-                        <p className="mt-1 text-xs text-red-600">
+                        <p className="mt-1.5 text-xs text-red-600">
                           {fieldErrors[`ticket_${index}_quantity`]}
                         </p>
                       )}
@@ -1104,7 +1109,7 @@ function EditEvent() {
                   </div>
 
                   {ticket.available_quantity !== undefined && (
-                    <p className="mt-3 text-xs text-gray-500">
+                    <p className="mt-3 text-xs font-medium text-slate-500">
                       Currently available: {ticket.available_quantity}
                     </p>
                   )}
@@ -1116,32 +1121,37 @@ function EditEvent() {
 
         {/* STEP 5: REVIEW */}
         {currentStep === 4 && (
-          <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-5 shadow-sm md:p-6">
-            <div className="border-b border-gray-100 pb-3">
-              <h2 className="text-lg font-bold text-gray-800">
-                Review Your Changes
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Check the updated event information before saving.
-              </p>
+          <section className="space-y-6 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs md:p-8">
+            <div className="border-b border-slate-100 pb-4 flex items-center gap-2.5">
+              <CheckCircle2 className="h-5 w-5 text-indigo-600" />
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Review Your Changes
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Check the updated event information before saving.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-4">
-              {posterPreview && (
-                <img
-                  src={posterPreview}
-                  alt="Event poster"
-                  className="h-40 w-28 rounded-lg object-cover"
-                />
-              )}
-              {bannerPreview && (
-                <img
-                  src={bannerPreview}
-                  alt="Event banner"
-                  className="h-40 max-w-sm rounded-lg object-cover"
-                />
-              )}
-            </div>
+            {(posterPreview || bannerPreview) && (
+              <div className="flex flex-wrap gap-4">
+                {posterPreview && (
+                  <img
+                    src={posterPreview}
+                    alt="Event poster"
+                    className="h-40 w-28 rounded-xl border border-slate-200 object-cover"
+                  />
+                )}
+                {bannerPreview && (
+                  <img
+                    src={bannerPreview}
+                    alt="Event banner"
+                    className="h-40 max-w-sm rounded-xl border border-slate-200 object-cover"
+                  />
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {[
@@ -1156,11 +1166,12 @@ function EditEvent() {
                 ["Date and Time", formatDate(formData.date)],
                 ["Current Status", eventStatus],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs font-medium text-gray-500">
-                    {label}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                <div
+                  key={label}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+                >
+                  <p className="text-xs font-medium text-slate-500">{label}</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900">
                     {value || "Not provided"}
                   </p>
                 </div>
@@ -1169,37 +1180,37 @@ function EditEvent() {
 
             {formData.description && (
               <div>
-                <h3 className="mb-2 text-sm font-bold text-gray-700">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Description
                 </h3>
-                <p className="whitespace-pre-wrap rounded-lg bg-gray-50 p-3 text-sm text-gray-700">
+                <p className="whitespace-pre-wrap rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-700">
                   {formData.description}
                 </p>
               </div>
             )}
 
             <div>
-              <h3 className="mb-3 text-sm font-bold text-gray-700">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">
                 Artists ({artists.length})
               </h3>
 
               {artists.length === 0 ? (
-                <p className="text-sm text-gray-500">No artists added.</p>
+                <p className="text-sm text-slate-500">No artists added.</p>
               ) : (
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   {artists.map((artist) => (
                     <div
                       key={artist.id}
-                      className="flex items-center gap-2 rounded-lg bg-gray-50 p-2"
+                      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
                     >
                       {artist.preview && (
                         <img
                           src={artist.preview}
                           alt={artist.name}
-                          className="h-9 w-9 rounded-full object-cover"
+                          className="h-8 w-8 rounded-full object-cover"
                         />
                       )}
-                      <span className="text-sm font-medium text-gray-800">
+                      <span className="text-sm font-medium text-slate-800">
                         {artist.name}
                       </span>
                     </div>
@@ -1209,22 +1220,22 @@ function EditEvent() {
             </div>
 
             <div>
-              <h3 className="mb-3 text-sm font-bold text-gray-700">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">
                 Gallery ({gallery.length})
               </h3>
 
               {gallery.length === 0 ? (
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-slate-500">
                   No gallery images added.
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {gallery.map((item) => (
                     <img
                       key={item.id}
                       src={item.preview}
                       alt={item.caption || "Gallery image"}
-                      className="h-20 w-24 rounded-lg object-cover"
+                      className="h-20 w-24 rounded-xl border border-slate-200 object-cover"
                     />
                   ))}
                 </div>
@@ -1232,29 +1243,29 @@ function EditEvent() {
             </div>
 
             <div>
-              <h3 className="mb-3 text-sm font-bold text-gray-700">
+              <h3 className="mb-3 text-sm font-semibold text-slate-800">
                 Ticket Summary
               </h3>
 
-              <div className="overflow-x-auto rounded-lg border border-gray-200">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-gray-50 text-xs text-gray-600">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200">
                     <tr>
-                      <th className="p-3">Ticket</th>
-                      <th className="p-3">Price</th>
-                      <th className="p-3">Quantity</th>
+                      <th className="px-4 py-3 font-semibold">Ticket</th>
+                      <th className="px-4 py-3 font-semibold">Price</th>
+                      <th className="px-4 py-3 font-semibold">Quantity</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {tickets.map((ticket) => (
-                      <tr key={ticket.name} className="border-t">
-                        <td className="p-3 font-semibold text-gray-800">
+                      <tr key={ticket.name}>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
                           {ticket.name}
                         </td>
-                        <td className="p-3 text-gray-700">
-                          {ticket.price}
+                        <td className="px-4 py-3 text-slate-700">
+                          ₹{ticket.price}
                         </td>
-                        <td className="p-3 text-gray-700">
+                        <td className="px-4 py-3 text-slate-700">
                           {ticket.total_quantity}
                         </td>
                       </tr>
@@ -1264,11 +1275,11 @@ function EditEvent() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
-              <p className="text-sm font-semibold text-blue-800">
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
+              <p className="text-sm font-semibold text-indigo-900">
                 Ready to save?
               </p>
-              <p className="mt-1 text-xs text-blue-700">
+              <p className="mt-1 text-xs text-indigo-700">
                 Your changes will be saved to this existing event. Its current
                 status ({eventStatus}) will be preserved.
               </p>
@@ -1277,14 +1288,15 @@ function EditEvent() {
         )}
 
         {/* Navigation */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 pb-6">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pb-8">
           <button
             type="button"
             onClick={previousStep}
             disabled={currentStep === 0 || loading}
-            className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 transition-colors"
           >
-            ← Previous
+            <ArrowLeft className="h-4 w-4" />
+            <span>Previous</span>
           </button>
 
           <div className="flex flex-wrap gap-3">
@@ -1293,20 +1305,23 @@ function EditEvent() {
                 type="button"
                 onClick={nextStep}
                 disabled={loading}
-                className="rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors shadow-xs"
               >
-                {loading
-                  ? "Saving Progress..."
-                  : currentStep === 1 || currentStep === 2
-                    ? "Continue / Skip →"
-                    : "Next →"}
+                <span>
+                  {loading
+                    ? "Saving Progress..."
+                    : currentStep === 1 || currentStep === 2
+                      ? "Continue / Skip"
+                      : "Next"}
+                </span>
+                {!loading && <ArrowRight className="h-4 w-4" />}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="min-w-44 rounded-lg bg-blue-700 px-6 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-w-44 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 transition-colors shadow-xs"
               >
                 {loading ? "Saving Changes..." : "Save Changes"}
               </button>
