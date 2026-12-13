@@ -244,14 +244,6 @@ To remove the local database and Redis volumes as well, use the following comman
 docker compose down -v
 ```
 
-## Testing
-
-The project assessment includes test-case work for the application's expected behaviour.
-
-- Test cases are maintained separately from this README.
-- Run the relevant backend and frontend test commands from their respective project directories, according to the test setup included in the repository.
-- Add the actual test execution report and results to the repository when available.
-
 > Test results are intentionally not stated here; add only results from a test run that has actually been completed.
 
 ## AI Usage
@@ -288,6 +280,62 @@ event-ticket-booking/
 ├── docker-compose.yml   # PostgreSQL and Redis services
 └── README.md
 ```
+
+## Future Enhancements
+
+The current version of Eventify provides the core functionality for event discovery, ticket booking, customer account management, and event administration. The following enhancements can be considered for future development to improve the platform's functionality, scalability, security, and overall user experience.
+
+### 1. Advanced Ticket Reservation and Seat Management
+
+- Implement **Temporary Seat Reservation** to hold selected seats while customers complete the booking process.
+- Introduce a **Seat Locking Mechanism** to prevent multiple users from booking the same seat simultaneously.
+- Implement **Reservation Timeout** to automatically release seats when a booking is not completed within a specified time.
+- Use **Distributed Locking** to coordinate reservation operations across multiple application instances.
+- Implement **Optimistic and Pessimistic Locking** to prevent race conditions and maintain ticket inventory consistency.
+- Use **Redis Sorted Sets** to track reservation expiration times and efficiently identify expired reservations.
+- Add an interactive seat-selection interface with real-time seat availability updates.
+
+### 2. Payment Integration
+
+- Integrate payment gateways such as Razorpay, Stripe, or PayPal.
+- Support multiple payment methods.
+- Implement payment verification and transaction tracking.
+- Handle successful, failed, and pending payment transactions.
+- Generate downloadable booking invoices and tickets.
+- Automatically expire unpaid bookings after a defined time.
+
+### 3. User and Account Management
+
+- Implement email verification during registration.
+- Add forgot-password and password-reset functionality.
+- Introduce role-based access control for customers, administrators, and staff.
+- Allow users to update profile information and change passwords.
+- Add account deactivation and deletion functionality.
+- Provide administrators with user management tools, including role assignment and account restrictions.
+- Maintain user activity logs and account audit history.
+
+### 4. Notifications and Communication
+
+- Send booking confirmation emails and payment receipts.
+- Notify customers about event updates, cancellations, and schedule changes.
+- Add reservation-expiration reminders.
+- Implement in-app notifications.
+- Integrate SMS and WhatsApp notifications.
+
+### 5. Admin Dashboard Improvements
+
+- Add advanced booking and revenue analytics.
+- Display event performance and ticket sales statistics.
+- Introduce advanced filters for customers, events, and bookings.
+- Support exporting booking and sales reports in CSV and PDF formats.
+- Maintain audit logs for administrative activities.
+- Add bulk event and ticket management functionality.
+
+### 6. Event Discovery Improvements
+
+- Implement
+
+
 
 ## Developer
 
