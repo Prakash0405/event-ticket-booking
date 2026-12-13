@@ -1,0 +1,297 @@
+# Eventify – Event Ticket Booking System
+
+[![GitHub Repository](https://img.shields.io/badge/GitHub-Repository-181717?logo=github)](https://github.com/Prakash0405/event-ticket-booking)
+
+Eventify is a full-stack event ticket booking platform built to make discovering events and booking tickets simple for customers, while giving administrators tools to manage events and bookings from a dedicated dashboard.
+
+The application provides a public event-discovery experience, customer accounts and booking management, and an administrative area for managing the event lifecycle.
+
+
+## Demo Video
+
+Watch the complete walkthrough of Eventify:
+
+[![Eventify Demo]](demo)
+
+The demo covers:
+- Customer registration and login
+- Event discovery and ticket booking
+- My Bookings and booking management
+- Admin dashboard and event management
+- Creating, editing, publishing, and cancelling events
+
+
+## Features
+
+### Customer / User
+
+- Register and log in to an account.
+- Browse and discover published events.
+- View event details, artists, gallery images, and available ticket types.
+- Select ticket types and quantities to make a booking.
+- View personal bookings.
+- Cancel eligible bookings.
+- Manage profile information.
+
+### Admin
+
+- Access a dedicated admin dashboard.
+- Create, view, update, and manage events.
+- Save events as drafts and continue editing them.
+- Publish events and cancel events.
+- Add and manage artists associated with events.
+- Add and manage event gallery images.
+- Configure ticket types, prices, and quantities.
+- View and manage customer bookings.
+- View the public website in a guest-style experience without using customer booking functionality.
+
+### Event lifecycle
+
+Events support the following statuses:
+
+- **Draft** – an event being prepared and edited by an administrator.
+- **Published** – an event available to customers on the public website.
+- **Cancelled** – an event that has been cancelled and is not available for new customer bookings.
+
+## Screenshots
+
+
+| Home page | Events listing |
+| --- | --- |
+| ![Home page](screenshots/home.png) | ![Events listing](screenshots/events.png) |
+
+| Event details | Login / Registration |
+| --- | --- |
+| ![Event details](screenshots/event-details.png) | ![Authentication](screenshots/login.png) |
+
+| Customer bookings | Admin dashboard |
+| --- | --- |
+| ![My bookings](screenshots/my-bookings.png) | ![Admin dashboard](screenshots/admin-dashboard.png) |
+
+| Manage events | Create / Edit event |
+| --- | --- |
+| ![Manage events](screenshots/manage-events.png) | ![Event wizard](screenshots/create-edit-event.png) |
+
+## Technology Stack
+
+### Frontend
+
+- React `19.3.1`
+- React Router `7.18.7`
+- Tailwind CSS `4.3.5`
+- Vite `8.4.0`
+- Axios `1.22.0` (API communication)
+- GSAP `3.15.1` (UI animations)
+- Lucide React `1.91.0` (icons)
+- JavaScript (ES modules)
+
+### Backend
+
+- Python
+- Django
+- Django REST Framework
+
+### Supporting services
+
+- PostgreSQL
+- Redis
+- Docker Compose (for local PostgreSQL and Redis services)
+
+## Getting Started
+
+Follow the instructions below to run the project locally.
+
+### Prerequisites
+
+Install the following before starting:
+
+- Git
+- Python and pip
+- Node.js and npm
+- Docker Desktop / Docker Engine with Docker Compose
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Prakash0405/event-ticket-booking.git
+cd event-ticket-booking
+```
+
+### 2. Configure environment variables
+
+Create a local `.env` file from the example:
+
+**macOS / Linux**
+```bash
+cp .env.example .env
+```
+
+**Windows PowerShell**
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and replace the example database password with a secure local development password. Keep local secrets out of Git.
+
+The example file contains configuration for PostgreSQL and Redis:
+
+```env
+DB_NAME=eventify_db
+DB_USER=eventify_user
+DB_PASSWORD=replace-with-your-database-password
+DB_HOST=localhost
+DB_PORT=5432
+
+REDIS_HOST=localhost
+REDIS_PORT=6379
+```
+
+### 3. Start PostgreSQL and Redis
+
+The repository includes a `docker-compose.yml` file for these services.
+
+```bash
+docker compose up -d
+```
+
+To check the service status:
+
+```bash
+docker compose ps
+```
+
+### 4. Set up and run the Django backend
+
+Open a terminal at the repository root:
+
+```bash
+cd backend
+```
+
+Create and activate a virtual environment.
+
+**Windows PowerShell**
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+Install backend dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Apply database migrations:
+
+```bash
+python manage.py migrate
+```
+
+Start the development server:
+
+```bash
+python manage.py runserver
+```
+
+The Django development server is available at:
+
+```text
+http://127.0.0.1:8000/
+```
+
+If the project requires additional environment variables beyond those in `.env.example`, configure them according to the backend settings before starting the server.
+
+### 5. Set up and run the React frontend
+
+Open a second terminal at the repository root:
+
+```bash
+cd frontend
+```
+
+Install frontend dependencies:
+
+```bash
+npm install
+```
+
+Start the Vite development server:
+
+```bash
+npm run dev
+```
+
+Open the local URL printed by Vite in the terminal (commonly `http://localhost:5173/`).
+
+### 6. Stop supporting services
+
+When you have finished working, stop PostgreSQL and Redis:
+
+```bash
+docker compose down
+```
+
+To remove the local database and Redis volumes as well, use the following command. **This permanently deletes the data stored in those Docker volumes.**
+
+```bash
+docker compose down -v
+```
+
+## Testing
+
+The project assessment includes test-case work for the application's expected behaviour.
+
+- Test cases are maintained separately from this README.
+- Run the relevant backend and frontend test commands from their respective project directories, according to the test setup included in the repository.
+- Add the actual test execution report and results to the repository when available.
+
+> Test results are intentionally not stated here; add only results from a test run that has actually been completed.
+
+## AI Usage
+
+AI tools were used as development assistance in the following areas:
+
+### 1. Test-case assistance
+
+ChatGPT was used to help prepare, review, and refine test cases for the Event Ticket Booking System. This assistance helped identify expected behaviour, consider relevant scenarios, and organize test coverage for the application's features.
+
+The test cases were reviewed in the context of the project's requirements. AI-generated suggestions were treated as assistance and not as a replacement for understanding or validating the application.
+
+### 2. Frontend enhancement – Antigravity
+
+Antigravity was used to assist with enhancing the frontend UI/UX of Eventify. It helped refine the visual presentation of the existing pages, including layout, spacing, typography, event presentation, and the overall customer and admin experience.
+
+The frontend enhancements focused on improving the interface while preserving existing functionality, routes, API integration, and business workflows.
+
+**GSAP (GreenSock Animation Platform)** was used as the UI animation library to add motion and animation effects to the frontend. GSAP is a project dependency used for frontend animation; it is not an AI tool.
+
+### AI usage reflection
+
+ChatGPT helped with test-case preparation and review, while Antigravity assisted with frontend UI enhancement. These tools supported the development workflow by helping explore test scenarios and visual improvements. Their suggestions were reviewed and adapted to the actual project requirements. The final implementation decisions and responsibility for the project remain with the developer.
+
+## Project Structure
+
+The repository is organized into separate frontend and backend applications:
+
+```text
+event-ticket-booking/
+├── backend/             # Django and Django REST Framework application
+├── frontend/            # React application
+├── .env.example         # Example local environment configuration
+├── docker-compose.yml   # PostgreSQL and Redis services
+└── README.md
+```
+
+## Developer
+
+**Prakash Suthar**
+
+- GitHub: [@Prakash0405](https://github.com/Prakash0405)
+- Project Repository: [event-ticket-booking](https://github.com/Prakash0405/event-ticket-booking)
