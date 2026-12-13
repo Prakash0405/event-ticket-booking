@@ -14,7 +14,7 @@ Watch the complete walkthrough of Eventify:
 ## youtube
 [demo](https://youtu.be/q_Imv26UNqg)
 
-
+## GIF
 ![](https://github.com/Prakash0405/event-ticket-booking/blob/main/demo/Eventify.gif)
 
 
