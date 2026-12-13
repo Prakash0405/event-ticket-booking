@@ -11,7 +11,13 @@ The application provides a public event-discovery experience, customer accounts 
 
 Watch the complete walkthrough of Eventify:
 
-[![Eventify Demo]](demo)
+## youtube
+[demo](https://youtu.be/q_Imv26UNqg)
+
+
+![](https://github.com/Prakash0405/event-ticket-booking/tree/main/demo/Eventify.gif)
+
+
 
 The demo covers:
 - Customer registration and login
@@ -333,13 +339,35 @@ The current version of Eventify provides the core functionality for event discov
 
 ### 6. Event Discovery Improvements
 
-- Implement
+- Implement personalized event recommendations based on user interests and booking history.
+- Add advanced event search and category-based filtering.
+- Introduce event bookmarking and wishlist functionality.
+- Add event reviews and ratings.
+- Implement location-based event discovery.
+- Add featured and trending event sections.
 
+### 7. Performance, Scalability, and Security
+
+- Introduce background task processing using Celery and Redis.
+- Implement API rate limiting and enhanced request validation.
+- Add caching for frequently accessed event data.
+- Optimize database queries and indexing.
+- Improve application logging, monitoring, and error tracking.
+- Add automated integration and concurrency tests.
+- Implement CI/CD pipelines for automated testing and deployment.
+- Deploy the application using production-ready infrastructure.
+
+These enhancements are planned ideas for future versions of Eventify and aim to make the platform more scalable, secure, reliable, and user-friendly.
 
 
 ## Developer
 
 **Prakash Suthar**
 
-- GitHub: [@Prakash0405](https://github.com/Prakash0405)
-- Project Repository: [event-ticket-booking](https://github.com/Prakash0405/event-ticket-booking)
+<table>
+<td align="center">
+	<a href="https://github.com/Prakash0405"><img src="https://avatars.githubusercontent.com/u/102889921?v=4" width="100px;" alt="prakash suthar Image"/><br>
+	<sub><b>Prakash Suthar</b></sub></a><br/>
+	<sub><b>Web Dev</b></sub><br/>
+</td>
+</table>
